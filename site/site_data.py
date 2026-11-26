@@ -1,15 +1,15 @@
 """Release facts shared by every generated public page.
 
-Installer size measured from the signed 0.9.22 setup.
+Installer size measured from the signed 0.9.23 setup.
 Update these facts together when publishing a release.
 """
 BASE = "https://fuckyouflow.app"
 REPO = "https://github.com/Breakzoras/fuck-you-flow"
-VERSION = "0.9.22"
-SIZE_BYTES = 1730947670
+VERSION = "0.9.23"
+SIZE_BYTES = 1730950230
 SIZE = "1.7 GB"
 SIZE_EL = "1,7 GB"
-RELEASE_DATE = "2026-11-22"
+RELEASE_DATE = "2026-11-26"
 CONTENT_DATE = "2026-09-26"
 DL = f"{REPO}/releases/download/v{VERSION}/Fuck.You.Flow.Setup.{VERSION}.exe"
 # The link preview every page shares, 1200 x 630. A new picture gets a new file name,

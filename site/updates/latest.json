@@ -1,11 +1,11 @@
 {
-  "version": "0.9.22",
-  "notes": "When the speech engine cannot start, the app says why in plain words.",
-  "pub_date": "2026-11-22T16:10:00Z",
+  "version": "0.9.23",
+  "notes": "A new Disk space meter shows the files the app no longer needs and deletes them with one click.",
+  "pub_date": "2026-11-26T12:13:21Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamg2V3NaMVdzUW43WFJGcExSeTQ2ME8vbU9mZVpUanh3SUNENENEc1JzWWZsbGYyempwOVZ5OFZJMmovOTFGRDdyMldzZEd6anlnQ0RFRDJNNm5Zb1c5eHVUYjFuZkFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MzYzNDUzCWZpbGU6RnVjayBZb3UgRmxvd18wLjkuMjJfeDY0LXNldHVwLmV4ZQpsNzJWbUdaRXBpM05LajF4eHphcUZLUjNGRU1DK3p1SVBNQ3FhT3lnM3Q3YnlQWFA4Wi9sSkhoWWtmV3haZm9GKzk5SlZDWUNLb1lQQmNVbDF2NVFDZz09Cg==",
-      "url": "https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.22/Fuck.You.Flow.Update.0.9.22.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamg2V3NaMVdzUWp2aGNmTXdqazJFbCtSSkZpWjkzN0NXNExIVFJUYXB4Y3B5UU9GWjZyWVVzVGtTaXR6ZGkzSEFnTjBJbGRFeUk1Nml2OHBYdmJiNktTb3BzUEI4aEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Njk0ODU2CWZpbGU6RnVjayBZb3UgRmxvd18wLjkuMjNfeDY0LXNldHVwLmV4ZQpCYzR4MXMxcldnN2Y5cmdzeitRb0RJVkhzTHU4b3Zub0pPeitMSWdlMjRUMTVyWTRiT2k3V09WdHJLckFRdi8ybGg1VDMwcmdDYnllc1h4allxdW5CQT09Cg==",
+      "url": "https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.23/Fuck.You.Flow.Update.0.9.23.exe"
     }
   }
 }
