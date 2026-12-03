@@ -2,12 +2,12 @@
  "format": 1,
  "packs": {
   "all": {
-   "version": 3,
-   "rules": 23
+   "version": 4,
+   "rules": 26
   },
   "el": {
-   "version": 5,
-   "rules": 681
+   "version": 6,
+   "rules": 742
   }
  }
 }

@@ -1,7 +1,7 @@
 {
  "format": 1,
  "language": "all",
- "version": 3,
+ "version": 4,
  "rules": [
   {
    "wrong": "adgentic",
@@ -28,6 +28,10 @@
    "correct": "Claude"
   },
   {
+   "wrong": "Claud-related",
+   "correct": "Claude-related"
+  },
+  {
    "wrong": "Claudecode",
    "correct": "Claude Code"
   },
@@ -37,6 +41,10 @@
   },
   {
    "wrong": "Claudo",
+   "correct": "Claude"
+  },
+  {
+   "wrong": "Claudre",
    "correct": "Claude"
   },
   {
@@ -62,6 +70,10 @@
   {
    "wrong": "dip-seq",
    "correct": "DeepSeek"
+  },
+  {
+   "wrong": "Foro4NotFound",
+   "correct": "404 Not Found"
   },
   {
    "wrong": "fuckuflow",
