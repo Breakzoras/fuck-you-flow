@@ -104,7 +104,44 @@ impl WhisperServer {
         self.set(EngineStatus::Starting, None);
         let started = Instant::now();
 
-        let mut cmd = tokio::process::Command::new(&self.cfg.exe);
+        // On the processor, run a copy of the engine that has no graphics
+        // part in its folder. `--no-gpu` alone is not enough: the engine loads
+        // every backend it finds next to it before it reads that switch, and
+        // the Vulkan one asks the graphics driver about its cards on the way
+        // in. An old driver that falls over there takes the engine with it,
+        // before it prints a single line. Report of 2 December 2026: a laptop
+        // with a Radeon R5 M430 got exit 0xc0000409 on the card and on the
+        // processor alike, from 11 November on, and 29 dictations wrote nothing.
+        let exe = if self.cfg.use_gpu { self.cfg.exe.clone() } else { cpu_only_exe(&self.cfg.exe) };
+        let mut child = match self.spawn(&exe) {
+            Ok(c) => c,
+            // Some security software refuses programs that live under the
+            // user's AppData. The full engine in the install folder ran there
+            // before this copy existed, so it gets the next try.
+            Err(e) if exe != self.cfg.exe => {
+                tracing::warn!("processor engine copy did not start ({e}), using the full engine");
+                self.spawn(&self.cfg.exe).map_err(|e| {
+                    self.set(EngineStatus::Failed, Some(format!("cannot start whisper-server: {e}")));
+                    AsrError::NotReady(e.to_string())
+                })?
+            }
+            Err(e) => {
+                self.set(EngineStatus::Failed, Some(format!("cannot start whisper-server: {e}")));
+                return Err(AsrError::NotReady(e.to_string()));
+            }
+        };
+
+        #[cfg(windows)]
+        if let Some(pid) = child.id() {
+            crate::jobobject::assign_to_app_job(pid);
+        }
+        self.drain_and_keep(&mut child);
+        self.inner.lock().child = Some(child);
+        self.wait_until_ready(started).await
+    }
+
+    fn spawn(&self, exe: &Path) -> std::io::Result<tokio::process::Child> {
+        let mut cmd = tokio::process::Command::new(exe);
         cmd.arg("-m")
             .arg(&self.cfg.model_path)
             .arg("--host")
@@ -128,7 +165,7 @@ impl WhisperServer {
                 cmd.arg("--vad").arg("--vad-model").arg(vad).arg("--vad-threshold").arg("0.5");
             }
         }
-        if let Some(dir) = self.cfg.exe.parent() {
+        if let Some(dir) = exe.parent() {
             cmd.current_dir(dir);
         }
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -148,17 +185,12 @@ impl WhisperServer {
             });
         }
 
-        let mut child = cmd.spawn().map_err(|e| {
-            self.set(EngineStatus::Failed, Some(format!("cannot start whisper-server: {e}")));
-            AsrError::NotReady(e.to_string())
-        })?;
+        cmd.spawn()
+    }
 
-        #[cfg(windows)]
-        if let Some(pid) = child.id() {
-            crate::jobobject::assign_to_app_job(pid);
-        }
-
-        // Drain stderr into the log; also detect CUDA usage.
+    /// Drain the engine's stderr into the log and the report tail, and its
+    /// stdout into the log; also detect graphics card use.
+    fn drain_and_keep(&self, child: &mut tokio::process::Child) {
         let inner = self.inner.clone();
         if let Some(stderr) = child.stderr.take() {
             tokio::spawn(async move {
@@ -201,9 +233,10 @@ impl WhisperServer {
                 }
             });
         }
-        self.inner.lock().child = Some(child);
+    }
 
-        // Wait for the port, then warm the model with 0.5 s of silence.
+    /// Wait for the port, then warm the model with 0.5 s of silence.
+    async fn wait_until_ready(&self, started: Instant) -> Result<(), AsrError> {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             if Instant::now() > deadline {
@@ -439,6 +472,82 @@ pub fn find_runtime_exe_for(backend: &str) -> Option<PathBuf> {
     candidates.into_iter().map(|d| d.join(SERVER_EXE)).find(|p| p.exists())
 }
 
+/// The graphics backends the engine would load from its own folder. Left out
+/// of the processor copy so that nothing talks to a graphics driver there.
+fn is_gpu_backend(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    // Linux names its libraries libggml-vulkan.so.
+    let n = n.strip_prefix("lib").unwrap_or(&n);
+    ["ggml-vulkan", "ggml-cuda", "ggml-hip", "ggml-opencl", "ggml-sycl", "ggml-metal", "ggml-musa"].iter().any(|p| n.starts_with(p))
+}
+
+/// The engine to start for a run on the processor: a copy of its folder
+/// without the graphics backends, kept under the app's own runtime folder.
+/// When the folder has no graphics backend in it, or the copy cannot be made,
+/// the original is used, which is what every version before 0.9.24 did.
+pub fn cpu_only_exe(exe: &Path) -> PathBuf {
+    let Some(src) = exe.parent() else { return exe.to_path_buf() };
+    let Some(name) = exe.file_name() else { return exe.to_path_buf() };
+    let has_gpu_part = std::fs::read_dir(src)
+        .map(|it| it.flatten().any(|e| is_gpu_backend(&e.file_name().to_string_lossy())))
+        .unwrap_or(false);
+    if !has_gpu_part {
+        return exe.to_path_buf();
+    }
+    let dest = crate::paths::runtime_dir().join("engine-cpu");
+    match mirror_without_gpu(src, &dest) {
+        Ok(copied) => {
+            if copied > 0 {
+                tracing::info!("processor engine: copied {copied} file(s) to {}", dest.display());
+            }
+            dest.join(name)
+        }
+        Err(e) => {
+            tracing::warn!("processor engine copy failed, using the full engine: {e}");
+            exe.to_path_buf()
+        }
+    }
+}
+
+/// Copy every file of `src` except the graphics backends into `dest`, skipping
+/// files already there with the same size and time, and removing any graphics
+/// backend left in `dest`. Returns how many files were copied.
+fn mirror_without_gpu(src: &Path, dest: &Path) -> std::io::Result<usize> {
+    std::fs::create_dir_all(dest)?;
+    let mut copied = 0;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let meta = entry.metadata()?;
+        let fname = entry.file_name();
+        if !meta.is_file() || is_gpu_backend(&fname.to_string_lossy()) {
+            continue;
+        }
+        let target = dest.join(&fname);
+        let same = std::fs::metadata(&target)
+            .map(|t| t.len() == meta.len() && t.modified().ok() == meta.modified().ok())
+            .unwrap_or(false);
+        if !same {
+            std::fs::copy(entry.path(), &target)?;
+            // Windows keeps the time on a copy; elsewhere it is set here, so
+            // the next start sees the same file and copies nothing.
+            if let Ok(m) = meta.modified() {
+                let _ = std::fs::File::options().write(true).open(&target).and_then(|f| f.set_modified(m));
+            }
+            copied += 1;
+        }
+    }
+    // Anything the source no longer has goes, graphics backends included. A
+    // processor variant an update dropped would otherwise still be picked by
+    // the loader and run against the new ggml.dll.
+    for entry in std::fs::read_dir(dest)?.flatten() {
+        let fname = entry.file_name();
+        if is_gpu_backend(&fname.to_string_lossy()) || !src.join(&fname).is_file() {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(copied)
+}
+
 /// The engine file name: whisper-server.exe on Windows, whisper-server elsewhere.
 pub const SERVER_EXE: &str = if cfg!(windows) { "whisper-server.exe" } else { "whisper-server" };
 
@@ -458,6 +567,50 @@ mod tests {
         let p: VerboseJson = serde_json::from_str(body).unwrap();
         assert_eq!(p.segments.len(), 1);
         assert_eq!(normalize_lang(p.language.unwrap()), "el");
+    }
+
+    #[test]
+    fn processor_copy_leaves_the_graphics_backends_out() {
+        let base = std::env::temp_dir().join(format!("fyf-cpu-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let src = base.join("engine-vulkan");
+        let dest = base.join("engine-cpu");
+        std::fs::create_dir_all(&src).unwrap();
+        for f in ["whisper-server.exe", "whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu-haswell.dll", "ggml-vulkan.dll", "GGML-CUDA.dll"] {
+            std::fs::write(src.join(f), f.as_bytes()).unwrap();
+        }
+        // A graphics backend left in the copy by anything earlier goes too.
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("ggml-vulkan.dll"), b"old").unwrap();
+
+        assert_eq!(mirror_without_gpu(&src, &dest).unwrap(), 5);
+        let mut names: Vec<String> = std::fs::read_dir(&dest).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, ["ggml-base.dll", "ggml-cpu-haswell.dll", "ggml.dll", "whisper-server.exe", "whisper.dll"]);
+        assert!(is_gpu_backend("libggml-vulkan.so") && !is_gpu_backend("libggml-cpu-haswell.so"));
+        // An update that stops shipping a processor variant: the copy drops it.
+        std::fs::remove_file(src.join("ggml-cpu-haswell.dll")).unwrap();
+        assert_eq!(mirror_without_gpu(&src, &dest).unwrap(), 0);
+        assert!(!dest.join("ggml-cpu-haswell.dll").exists());
+        // Nothing changed: the second start copies nothing.
+        assert_eq!(mirror_without_gpu(&src, &dest).unwrap(), 0);
+        // An update replaced a file: only that one is copied again.
+        std::fs::write(src.join("whisper.dll"), b"a newer and longer whisper").unwrap();
+        assert_eq!(mirror_without_gpu(&src, &dest).unwrap(), 1);
+        assert_eq!(std::fs::read(dest.join("whisper.dll")).unwrap(), b"a newer and longer whisper");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn engine_without_graphics_backend_is_used_as_it_is() {
+        let base = std::env::temp_dir().join(format!("fyf-cpu-plain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let exe = base.join(SERVER_EXE);
+        std::fs::write(&exe, b"x").unwrap();
+        std::fs::write(base.join("ggml-cpu-x64.dll"), b"x").unwrap();
+        assert_eq!(cpu_only_exe(&exe), exe);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
