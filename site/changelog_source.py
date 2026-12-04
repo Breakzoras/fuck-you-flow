@@ -30,13 +30,21 @@ RELEASES = [
         "version": "0.9.24",
         "date": "2026-12-04",
         "summary": (
-            "The speech engine moves to a newer version.",
-            "Η μηχανή ομιλίας αναβαθμίστηκε σε νεότερη έκδοση.",
+            "A newer speech engine, a start fix for older laptops and more corrections in the ready-made dictionaries.",
+            "Νεότερη μηχανή ομιλίας, διόρθωση εκκίνησης για παλιότερα λάπτοπ και περισσότερες διορθώσεις στα έτοιμα λεξικά.",
         ),
         "lines": [
             ("improved",
              "Newer speech engine (whisper.cpp 1.9.6).",
              "Νεότερη μηχανή ομιλίας (whisper.cpp 1.9.6)."),
+            ("improved",
+             "The ready-made dictionaries have new corrections for words the engine often mishears. "
+             "They arrive on their own.",
+             "Τα έτοιμα λεξικά έχουν νέες διορθώσεις για λέξεις που η μηχανή ακούει συχνά στραβά. "
+             "Έρχονται μόνα τους."),
+            ("improved",
+             None,
+             "Το ελληνικό έτοιμο λεξικό έφτασε τις 742 διορθώσεις."),
             ("fixed",
              "On some older laptops the speech engine closed as soon as it started, even when it wrote with the "
              "processor. It now starts and writes.",
