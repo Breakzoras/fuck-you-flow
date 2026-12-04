@@ -27,6 +27,24 @@ KINDS = {
 
 RELEASES = [
     {
+        "version": "0.9.24",
+        "date": "2026-12-04",
+        "summary": (
+            "The speech engine moves to a newer version.",
+            "Η μηχανή ομιλίας αναβαθμίστηκε σε νεότερη έκδοση.",
+        ),
+        "lines": [
+            ("improved",
+             "Newer speech engine (whisper.cpp 1.9.6).",
+             "Νεότερη μηχανή ομιλίας (whisper.cpp 1.9.6)."),
+            ("fixed",
+             "On some older laptops the speech engine closed as soon as it started, even when it wrote with the "
+             "processor. It now starts and writes.",
+             "Σε κάποια παλιότερα λάπτοπ η μηχανή ομιλίας έκλεινε μόλις ξεκινούσε, ακόμα και όταν έγραφε με τον "
+             "επεξεργαστή. Τώρα ξεκινά και γράφει."),
+        ],
+    },
+    {
         "version": "0.9.23",
         "date": "2026-11-26",
         "summary": (
