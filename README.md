@@ -19,8 +19,9 @@ and the [changelog](https://fuckyouflow.app/changelog/) list what changed.
 [![Listed on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
 - [Official website and Windows download](https://fuckyouflow.app/)
-- Ubuntu Linux: the .deb and the AppImage are on the
-  [latest release](https://github.com/Breakzoras/fuck-you-flow/releases/latest)
+- Ubuntu Linux: version 0.9.12 is the latest build for Ubuntu, with the .deb and
+  the AppImage on the [0.9.12 release](https://github.com/Breakzoras/fuck-you-flow/releases/tag/v0.9.12).
+  Newer versions are for Windows only for now.
 - [Ελληνική σελίδα και λήψη](https://fuckyouflow.app/el/)
 - [FU Flow vs Wispr Flow](https://fuckyouflow.app/wispr-flow-alternative/)
   and [FU Flow vs OpenWhispr](https://fuckyouflow.app/openwhispr-alternative/)
@@ -112,15 +113,19 @@ for your choice. Local dictation does not require a successful update check.
 
 ### Ubuntu Linux
 
-Ubuntu 22.04 or newer, 64-bit. From the
-[latest release](https://github.com/Breakzoras/fuck-you-flow/releases/latest)
-download `Fuck.You.Flow.Setup.<version>_amd64.deb` and install it with
-`sudo apt install ./Fuck.You.Flow.Setup.<version>_amd64.deb`, or download the
-AppImage, make it executable and run it. Both include the speech models, about
-1.6 GB. The .deb sets up the keyboard permission the Right Alt shortcut needs;
-with the AppImage the app shows the one command to run. Dictation works under
-X11 and Wayland. Updates arrive through the app, and the .deb asks for your
-password to install them.
+Ubuntu 22.04 or newer, 64-bit. The latest build for Ubuntu is version 0.9.12;
+the releases after it are for Windows only, for now. From the
+[0.9.12 release](https://github.com/Breakzoras/fuck-you-flow/releases/tag/v0.9.12)
+download [`Fuck.You.Flow.Setup.0.9.12_amd64.deb`](https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.12/Fuck.You.Flow.Setup.0.9.12_amd64.deb)
+and install it with `sudo apt install ./Fuck.You.Flow.Setup.0.9.12_amd64.deb`,
+or download the
+[AppImage](https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.12/Fuck.You.Flow.Setup.0.9.12_amd64.AppImage),
+make it executable and run it. Both include the speech models, about 1.6 GB.
+The .deb sets up the keyboard permission the Right Alt shortcut needs; with the
+AppImage the app shows the one command to run. Dictation works under X11 and
+Wayland. Ubuntu stays on 0.9.12 until a new Linux build is published, so the
+in-app update check has nothing newer to offer there. Linux feedback is welcome
+through GitHub issues or info@luram.gr.
 
 ## Speed
 
