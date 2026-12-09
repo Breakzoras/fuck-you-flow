@@ -17,6 +17,7 @@ import sys
 
 import llms_source
 import site_nav
+from site_data import LINUX_VERSION, LINUX_DEB, LINUX_APPIMAGE
 from site_data import BASE, VERSION, DL, SIZE, SIZE_BYTES, RELEASE_DATE, CONTENT_DATE, OG_IMAGE, OG_ALT, release_tokens
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -691,6 +692,9 @@ def write_llms():
         "base": BASE,
         "size": SIZE,
         "today": CONTENT_DATE,
+        "linux_ver": LINUX_VERSION,
+        "linux_deb": LINUX_DEB,
+        "linux_appimage": LINUX_APPIMAGE,
     }
     import build_content
     fields["guides"] = '\n'.join('- [%s](%s/guides/%s/)' % (g['en']['title'], BASE, g['slug']) for g in build_content.ALL_GUIDES)

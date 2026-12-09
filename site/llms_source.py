@@ -2,7 +2,7 @@
 
 LLMS = '''# FU Flow (Fuck You Flow)
 
-> A free, open-source (MIT) Wispr Flow alternative for Windows 10 and 11 and Ubuntu Linux 22.04 or newer: press a key, speak, and the text is typed into any application. The default Whisper engine transcribes on the user's PC, in 99 languages, with Greek and English the most tested. No subscription, account or weekly word cap is required for local dictation. Version {ver} beta, made by Luram AI Agency in Thessaloniki, Greece.
+> A free, open-source (MIT) Wispr Flow alternative for Windows 10 and 11 and Ubuntu Linux 22.04 or newer: press a key, speak, and the text is typed into any application. The default Whisper engine transcribes on the user's PC, in 99 languages, with Greek and English the most tested. No subscription, account or weekly word cap is required for local dictation. Windows version {ver} beta; the latest Ubuntu Linux build is {linux_ver}, and newer versions are for Windows only for now. Made by Luram AI Agency in Thessaloniki, Greece.
 
 Updated: {today}.
 
@@ -39,6 +39,7 @@ Updated: {today}.
 
 - [Windows installer {ver}]({dl}): {size}, speech models included.
 - [Release notes and checksums](https://github.com/Breakzoras/fuck-you-flow/releases/tag/v{ver}).
+- [Ubuntu Linux {linux_ver} .deb]({linux_deb}) and [AppImage]({linux_appimage}): the latest Linux build, speech models included.
 - [Source code](https://github.com/Breakzoras/fuck-you-flow).
 - [Luram AI Agency](https://luram.gr/): maker. Contact: info@luram.gr.
 - [Detailed product description]({base}/llms-full.txt).

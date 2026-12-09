@@ -3,7 +3,7 @@
 Keep product comparisons separate from release facts and bilingual workflows.
 Competitor details are from the primary links included in the visible content.
 """
-from site_data import DL, REPO, VERSION, SIZE
+from site_data import DL, REPO, VERSION, SIZE, LINUX_VERSION
 
 
 COMPARISONS = [
@@ -58,7 +58,7 @@ COMPARISONS = [
 <tr><td><a href="https://tryvoiceink.com/">VoiceInk by Pax</a></td><td>No Windows release listed</td><td>Local default on its Mac product</td><td>Mac licenses sold as a one-time purchase</td></tr>
 </tbody></table></div>
 <h2>Three free local options to try on Windows</h2>
-<p><strong>FU Flow</strong> focuses on Greek and English dictation, with a local dictionary, snippets and transcript history. Version {VERSION} is a beta for Windows and, since 26 September 2026, for Ubuntu Linux 22.04 or newer; the {SIZE} Windows installer includes models. A cleanup step, on by default, removes hesitation sounds such as “um” and applies spoken self-corrections before the text lands. Local use needs no account or API key. It suits people willing to test a beta in their own applications. Start with <a href="/guides/word-dictation/">dictation in Word</a> or <a href="/guides/ai-prompts/">speaking an AI prompt</a>.</p>
+<p><strong>FU Flow</strong> focuses on Greek and English dictation, with a local dictionary, snippets and transcript history. Version {VERSION} is a beta for Windows, and the {SIZE} Windows installer includes models. Since 26 September 2026 it also runs on Ubuntu Linux 22.04 or newer, where the latest build is {LINUX_VERSION}. A cleanup step, on by default, removes hesitation sounds such as “um” and applies spoken self-corrections before the text lands. Local use needs no account or API key. It suits people willing to test a beta in their own applications. Start with <a href="/guides/word-dictation/">dictation in Word</a> or <a href="/guides/ai-prompts/">speaking an AI prompt</a>.</p>
 <p>For a Greek and English trial, say <span lang="el">«Στείλε το brief στο Slack για review.»</span> into a blank document and check the Greek text and English names. This is an example to try; your result depends on your voice and microphone. Add a dictionary correction if a recurring name is misheard.</p>
 <p><strong>OpenWhispr</strong> offers free unlimited local dictation and a broader cross-platform app with meetings, notes and agent features. It supports local Whisper and Parakeet engines as well as cloud services. Download the models you want and check both transcription and cleanup settings. Our <a href="/openwhispr-alternative/">FU Flow versus OpenWhispr comparison</a> explains the separate local and cloud choices.</p>
 <p><strong>Handy</strong> is another free, MIT-licensed desktop app, with Windows, macOS and Linux builds. Its documented workflow is to press a shortcut, speak and put the transcription into the active text field. The <a href="https://github.com/cjpais/Handy">official repository</a> lists Whisper and Parakeet model options. It belongs on the shortlist if you want an open-source offline tool without requiring FU Flow's particular interface or language workflow.</p>
