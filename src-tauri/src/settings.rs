@@ -181,6 +181,13 @@ impl Default for HotkeySettings {
 pub struct AudioSettings {
     /// Device name as reported by the OS. None = system default.
     pub device_name: Option<String>,
+    /// Microphones the user chose before, the latest first (0.9.25). When the
+    /// chosen one is not plugged in, the first one here that is gets used
+    /// instead of the Windows default.
+    pub device_order: Vec<String>,
+    /// Microphones the user said no to when asked about a new one: never
+    /// asked about again, never used on their own.
+    pub device_declined: Vec<String>,
     /// Keep the microphone stream open so the first syllable is never clipped.
     pub keep_stream_warm: bool,
     pub preroll_ms: u64,
@@ -228,6 +235,8 @@ impl Default for AudioSettings {
     fn default() -> Self {
         Self {
             device_name: None,
+            device_order: Vec::new(),
+            device_declined: Vec::new(),
             keep_stream_warm: true,
             preroll_ms: 350,
             min_speech_ms: 200,

@@ -66,6 +66,10 @@ pub struct PipelineSnapshot {
     pub last_error: Option<String>,
     pub last_transcript: Option<String>,
     pub mic_open: bool,
+    /// A real microphone that was just plugged in and that the user never
+    /// chose or turned down: Home asks whether to use it (0.9.25).
+    #[serde(default)]
+    pub new_mic: Option<String>,
 }
 
 pub struct Shared {
@@ -302,6 +306,21 @@ const POOR_AUDIO_NOTE_EVERY_SECS: u64 = 600;
 static POOR_AUDIO_NOTED_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether the note about noisy sound may be shown now, and if so, marks it shown.
+/// A new microphone waits on Home for a yes or no (0.9.25): the first message
+/// after it was plugged in says so on the pill, once for each microphone. The
+/// window itself is never pulled in front, where it would take the keyboard
+/// from what the user is typing.
+fn new_mic_note_due(offered: Option<&str>) -> bool {
+    static NOTED: Mutex<Option<String>> = Mutex::new(None);
+    let Some(name) = offered else { return false };
+    let mut noted = NOTED.lock();
+    if noted.as_deref() == Some(name) {
+        return false;
+    }
+    *noted = Some(name.to_string());
+    true
+}
+
 fn poor_audio_note_due(now_secs: u64) -> bool {
     let last = POOR_AUDIO_NOTED_AT.load(std::sync::atomic::Ordering::SeqCst);
     if last != 0 && now_secs.saturating_sub(last) < POOR_AUDIO_NOTE_EVERY_SECS {
@@ -631,8 +650,8 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
                     shared.audio.configure(s.audio.preroll_ms, s.audio.max_recording_seconds);
                     if s.audio.keep_stream_warm && session.is_none() {
                         let audio = shared.audio.clone();
-                        let dev = s.audio.device_name.clone();
-                        let _ = tokio::task::spawn_blocking(move || audio.open(dev)).await;
+                        let choice = s.audio.clone();
+                        let _ = tokio::task::spawn_blocking(move || audio.open(crate::audio::preferred_device(&choice))).await;
                     } else if !s.audio.keep_stream_warm && session.is_none() {
                         shared.audio.close();
                     }
@@ -925,8 +944,8 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
     }
     if back_to_chosen || !shared.audio.is_open() || !shared.audio.is_alive() {
         let audio = shared.audio.clone();
-        let dev = settings.audio.device_name.clone();
-        match tokio::task::spawn_blocking(move || audio.open(dev)).await {
+        let choice = settings.audio.clone();
+        match tokio::task::spawn_blocking(move || audio.open(crate::audio::preferred_device(&choice))).await {
             Ok(Ok(_)) => {}
             Ok(Err(e)) => {
                 tracing::error!("microphone: {e}");
@@ -2093,10 +2112,12 @@ async fn process(
         Some("msg_pieces_missed".to_string())
     } else if poor_audio && message.is_none() && state == OverlayState::Success && poor_audio_note_due(chrono::Utc::now().timestamp().max(0) as u64) {
         Some("msg_poor_audio".to_string())
+    } else if message.is_none() && state == OverlayState::Success && new_mic_note_due(shared.snapshot.lock().new_mic.as_deref()) {
+        Some("msg_new_mic".to_string())
     } else {
         message
     };
-    let poor_note = message.as_deref() == Some("msg_poor_audio");
+    let poor_note = matches!(message.as_deref(), Some("msg_poor_audio") | Some("msg_new_mic"));
     let can_retry = state == OverlayState::Failed || lost_before.is_some();
     // The note about noisy sound needs time to be read.
     let idle_ms = if lost_before.is_some() { LANGUAGE_MISMATCH_IDLE_MS } else if state == OverlayState::Success && !poor_note { 1400 } else { 4000 };

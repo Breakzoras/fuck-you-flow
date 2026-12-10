@@ -394,7 +394,7 @@ pub fn build(app: &tauri::App) -> anyhow::Result<()> {
         engine: Arc::new(EngineManager::new()),
         dict: Arc::new(RwLock::new(DictionaryEngine::empty())),
         snippets: Arc::new(RwLock::new(SnippetEngine::empty())),
-        snapshot: Arc::new(Mutex::new(PipelineSnapshot { phase: Phase::Idle, hands_free: false, last_error: None, last_transcript: None, mic_open: false })),
+        snapshot: Arc::new(Mutex::new(PipelineSnapshot { phase: Phase::Idle, hands_free: false, last_error: None, last_transcript: None, mic_open: false, new_mic: None })),
         tx: tx.clone(),
     });
     let state = Arc::new(AppState { shared: shared.clone() });
@@ -472,6 +472,8 @@ pub fn build(app: &tauri::App) -> anyhow::Result<()> {
             let mut tick = tokio::time::interval(std::time::Duration::from_secs(5));
             // The light model is fetched after a failure at most once a run.
             let mut light_tried = false;
+            // The microphones at the last look; none before the first.
+            let mut mics_before: Option<Vec<crate::audio::DeviceInfo>> = None;
             loop {
                 tick.tick().await;
                 let s = shared2.settings.read().clone();
@@ -491,9 +493,12 @@ pub fn build(app: &tauri::App) -> anyhow::Result<()> {
                 if s.audio.keep_stream_warm && idle && (!shared2.audio.is_open() || !shared2.audio.is_alive()) {
                     tracing::warn!("microphone stream went silent, re-opening");
                     let audio = shared2.audio.clone();
-                    let dev = s.audio.device_name.clone();
-                    let _ = tokio::task::spawn_blocking(move || audio.open(dev)).await;
+                    let choice = s.audio.clone();
+                    let _ = tokio::task::spawn_blocking(move || audio.open(crate::audio::preferred_device(&choice))).await;
                 }
+                // Microphones plugged in or out (0.9.25).
+                let Ok(now) = tokio::task::spawn_blocking(crate::audio::list_devices).await else { continue };
+                watch_microphones(&handle, &shared2, &s, &mut mics_before, now).await;
             }
         });
     }
@@ -507,6 +512,56 @@ pub fn build(app: &tauri::App) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Looks at the microphones every few seconds (0.9.25). A real microphone
+/// plugged in that the user never chose or turned down opens Home, which asks
+/// whether to use it. When the chosen microphone, or an earlier choice higher
+/// up than the one open, comes back, the warm stream moves to it while nothing
+/// is being recorded.
+async fn watch_microphones(
+    app: &tauri::AppHandle,
+    shared: &Arc<Shared>,
+    s: &crate::settings::Settings,
+    before: &mut Option<Vec<crate::audio::DeviceInfo>>,
+    now: Vec<crate::audio::DeviceInfo>,
+) {
+    let chosen = s.audio.device_name.as_deref();
+    let idle = shared.snapshot.lock().phase == Phase::Idle;
+    let known: Vec<String> = s.audio.device_order.iter().chain(&s.audio.device_declined).cloned().collect();
+    // An offer that was answered, or whose microphone went away, ends.
+    {
+        let mut snap = shared.snapshot.lock();
+        if let Some(n) = snap.new_mic.clone() {
+            if chosen == Some(n.as_str()) || known.contains(&n) || !now.iter().any(|d| d.name == n) {
+                snap.new_mic = None;
+                drop(snap);
+                notify_main(app, "lalia://overlay");
+            }
+        }
+    }
+    if let Some(prev) = before.as_ref() {
+        let fresh = crate::audio::newly_plugged(prev, &now, &known, chosen);
+        if let Some(name) = fresh.into_iter().next() {
+            tracing::info!("microphone plugged in: '{name}'; asking whether to use it");
+            crate::journal::info("audio.new_mic", serde_json::json!({ "name": name }));
+            shared.snapshot.lock().new_mic = Some(name);
+            notify_main(app, "lalia://overlay");
+            notify_main(app, "lalia://go-home");
+        }
+        // The preferred microphone is back: move the warm stream to it.
+        let changed = prev.len() != now.len() || prev.iter().any(|p| !now.iter().any(|d| d.name == p.name));
+        if changed && idle && s.audio.keep_stream_warm && shared.audio.is_open() {
+            let want = crate::audio::choose_device(chosen, &s.audio.device_order, &now);
+            let present = want.as_deref().is_some_and(|w| now.iter().any(|d| d.name == w));
+            if present && want != shared.audio.open_device() {
+                tracing::info!("microphone '{}' is back; the warm stream moves to it", want.as_deref().unwrap_or_default());
+                let audio = shared.audio.clone();
+                let _ = tokio::task::spawn_blocking(move || audio.open(want)).await;
+            }
+        }
+    }
+    *before = Some(now);
 }
 
 /// The engine was ready: from now on nothing changes the model on its own.

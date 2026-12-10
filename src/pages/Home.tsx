@@ -166,6 +166,23 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
           <b>{t("ms_home_chip", { n: level.level })}</b> · {t(`ms_title_${level.title}` as keyof Strings)}
         </button>
       )}
+      {snap?.new_mic && (
+        <Card>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <span>{t("new_mic_found", { name: snap.new_mic })}</span>
+            <div className="row" style={{ gap: 4 }}>
+              <Button kind="primary" onClick={() => {
+                const name = snap.new_mic as string;
+                setSettings({ ...settings, audio: { ...settings.audio, device_name: name } }).then(() => toast(t("new_mic_used", { name }), "ok")).catch(() => {});
+              }}>{t("new_mic_yes")}</Button>
+              <Button onClick={() => {
+                const name = snap.new_mic as string;
+                setSettings({ ...settings, audio: { ...settings.audio, device_declined: [...(settings.audio.device_declined ?? []), name] } }).catch(() => {});
+              }}>{t("new_mic_no")}</Button>
+            </div>
+          </div>
+        </Card>
+      )}
       {lightOffer && (
         <Card>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>

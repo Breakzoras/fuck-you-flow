@@ -51,6 +51,11 @@ pub async fn save_settings(app: tauri::AppHandle, state: State<'_, Arc<AppState>
         settings.privacy.retention_days = Some(1);
     }
     let old = state.shared.settings.read().clone();
+    // A newly chosen microphone goes to the top of the list of earlier
+    // choices, and the one before it stays right below as the fallback.
+    if settings.audio.device_name != old.audio.device_name {
+        crate::audio::remember_choice(&mut settings.audio, old.audio.device_name.as_deref());
+    }
     // Once the user has touched the card switch or the acceleration, startup
     // stops correcting them: their choice outranks our hardware guess.
     let gpu_moved_by_user = old.asr.use_gpu != settings.asr.use_gpu || old.asr.backend != settings.asr.backend;
@@ -170,8 +175,8 @@ pub fn mic_level(state: State<'_, Arc<AppState>>) -> serde_json::Value {
 #[tauri::command]
 pub async fn mic_test_open(state: State<'_, Arc<AppState>>) -> R<u32> {
     let audio = state.shared.audio.clone();
-    let dev = state.shared.settings.read().audio.device_name.clone();
-    tokio::task::spawn_blocking(move || audio.open(dev)).await.map_err(e)?
+    let choice = state.shared.settings.read().audio.clone();
+    tokio::task::spawn_blocking(move || audio.open(crate::audio::preferred_device(&choice))).await.map_err(e)?
 }
 
 // ----- engine and models -----

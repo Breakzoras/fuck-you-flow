@@ -275,6 +275,53 @@ pub fn pick_fallback(devices: &[DeviceInfo], current: &str) -> Option<String> {
     devices.iter().filter(usable).find(|d| d.is_default).or_else(|| devices.iter().find(usable)).map(|d| d.name.clone())
 }
 
+/// The microphone to open (0.9.25): the chosen one when it is there, else the
+/// first one of the user's earlier choices that is there, else the chosen one
+/// anyway (it falls back to the Windows default when it is missing, as before).
+/// `None` is the Windows default.
+pub fn choose_device(chosen: Option<&str>, order: &[String], present: &[DeviceInfo]) -> Option<String> {
+    let here = |n: &str| present.iter().any(|d| d.name == n);
+    if let Some(c) = chosen.filter(|c| here(c)) {
+        return Some(c.to_string());
+    }
+    order.iter().find(|n| here(n) && is_room_mic(n)).cloned().or_else(|| chosen.map(str::to_string))
+}
+
+/// The microphone to open now, from the settings and the devices there are.
+pub fn preferred_device(audio: &crate::settings::AudioSettings) -> Option<String> {
+    if audio.device_name.is_none() && audio.device_order.is_empty() {
+        return None;
+    }
+    choose_device(audio.device_name.as_deref(), &audio.device_order, &list_devices())
+}
+
+/// Puts the newly chosen microphone first in the list of earlier choices and
+/// the one it replaces right after it (0.9.25). A microphone chosen is no
+/// longer one that was turned down. The list keeps eight names at most.
+pub fn remember_choice(audio: &mut crate::settings::AudioSettings, before: Option<&str>) {
+    let mut order: Vec<String> = Vec::new();
+    for n in audio.device_name.iter().map(String::as_str).chain(before).chain(audio.device_order.iter().map(String::as_str)) {
+        if !order.iter().any(|o| o == n) {
+            order.push(n.to_string());
+        }
+    }
+    order.truncate(8);
+    audio.device_order = order;
+    if let Some(c) = &audio.device_name {
+        audio.device_declined.retain(|d| d != c);
+    }
+}
+
+/// Real microphones that were plugged in since the last look and that the user
+/// has never chosen or turned down: the ones worth asking about (0.9.25).
+pub fn newly_plugged(before: &[DeviceInfo], now: &[DeviceInfo], known: &[String], chosen: Option<&str>) -> Vec<String> {
+    now.iter()
+        .filter(|d| !before.iter().any(|b| b.name == d.name))
+        .filter(|d| is_room_mic(&d.name) && chosen != Some(d.name.as_str()) && !known.contains(&d.name))
+        .map(|d| d.name.clone())
+        .collect()
+}
+
 fn find_device(name: Option<&str>) -> Option<cpal::Device> {
     let host = cpal::default_host();
     match name {
@@ -861,6 +908,45 @@ mod tests {
         assert!(c > 40.0, "clean {c}");
         assert!(n < 12.0, "noisy {n}");
         assert_eq!(speech_to_noise_db(&clean[..16000 * 3]), None);
+    }
+
+    #[test]
+    fn the_preferred_microphone_comes_back_when_it_is_there() {
+        let d = |name: &str| DeviceInfo { name: name.into(), is_default: false };
+        let order = vec!["Headset (Jabra)".to_string(), "USB Mic (Blue Yeti)".to_string()];
+        let both = vec![d("Headset (Jabra)"), d("USB Mic (Blue Yeti)"), d("Microphone Array (Realtek)")];
+        assert_eq!(choose_device(Some("Headset (Jabra)"), &order, &both).as_deref(), Some("Headset (Jabra)"));
+        // The chosen headset is off: the next earlier choice that is there.
+        let no_headset = vec![d("USB Mic (Blue Yeti)"), d("Microphone Array (Realtek)")];
+        assert_eq!(choose_device(Some("Headset (Jabra)"), &order, &no_headset).as_deref(), Some("USB Mic (Blue Yeti)"));
+        // None of them: as before, the chosen name, which falls back to the default.
+        let laptop = vec![d("Microphone Array (Realtek)")];
+        assert_eq!(choose_device(Some("Headset (Jabra)"), &order, &laptop).as_deref(), Some("Headset (Jabra)"));
+        assert_eq!(choose_device(None, &[], &laptop), None);
+    }
+
+    #[test]
+    fn a_new_choice_goes_first_and_the_old_one_stays_as_fallback() {
+        let mut a = crate::settings::AudioSettings { device_name: Some("Headset (Jabra)".into()), ..Default::default() };
+        a.device_order = vec!["USB Mic (Blue Yeti)".into(), "Headset (Jabra)".into()];
+        a.device_declined = vec!["Headset (Jabra)".into()];
+        remember_choice(&mut a, Some("Microphone (Razer)"));
+        assert_eq!(a.device_order, vec!["Headset (Jabra)", "Microphone (Razer)", "USB Mic (Blue Yeti)"]);
+        assert!(a.device_declined.is_empty());
+        // Back to the Windows default: the old one is still remembered.
+        a.device_name = None;
+        remember_choice(&mut a, Some("Headset (Jabra)"));
+        assert_eq!(a.device_order[0], "Headset (Jabra)");
+    }
+
+    #[test]
+    fn only_a_real_unknown_microphone_plugged_in_now_is_asked_about() {
+        let d = |name: &str| DeviceInfo { name: name.into(), is_default: false };
+        let before = vec![d("Microphone (Razer Barracuda X 2.4)")];
+        let now = vec![d("Microphone (Razer Barracuda X 2.4)"), d("Headset (Jabra)"), d("Microphone (Camo)")];
+        assert_eq!(newly_plugged(&before, &now, &[], Some("Microphone (Razer Barracuda X 2.4)")), vec!["Headset (Jabra)".to_string()]);
+        assert!(newly_plugged(&before, &now, &["Headset (Jabra)".to_string()], None).is_empty());
+        assert!(newly_plugged(&now, &now, &[], None).is_empty());
     }
 
     #[test]
