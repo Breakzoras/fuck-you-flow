@@ -26,6 +26,14 @@ pub fn blocked_by(device: Option<&str>, all_apps: Option<&str>, desktop_apps: Op
     }
 }
 
+/// Whether a switch surely keeps the microphone from a desktop app like this
+/// one: the device switch or the desktop apps switch. The "all apps" switch
+/// alone is not proof on every Windows version, so it only explains a silent
+/// recording afterwards and never stops one from starting.
+pub fn surely_blocked(which: Option<&'static str>) -> bool {
+    matches!(which, Some("device") | Some("desktop_apps"))
+}
+
 /// The switch that keeps the microphone from this app right now, if any.
 pub fn blocked() -> Option<&'static str> {
     #[cfg(windows)]
@@ -97,6 +105,8 @@ mod tests {
         assert_eq!(blocked_by(Some("Allow"), Some("deny"), None), Some("all_apps"));
         assert_eq!(blocked_by(Some("Deny"), Some("Deny"), Some("Deny")), Some("device"));
         assert_eq!(blocked_by(Some("Prompt"), None, None), None);
+        assert!(surely_blocked(Some("desktop_apps")) && surely_blocked(Some("device")));
+        assert!(!surely_blocked(Some("all_apps")) && !surely_blocked(None));
     }
 
     /// The switches on this PC, for a look by hand.

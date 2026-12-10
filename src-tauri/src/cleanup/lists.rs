@@ -10,16 +10,16 @@ use super::voice_enter::{fold, is_word_char, match_at};
 
 /// The words for item one, two, three..., written as `fold` leaves them.
 const MARKERS: &[&[&str]] = &[
-    &["πρωτον", "firstly", "number one", "number 1"],
-    &["δευτερον", "secondly", "number two", "number 2"],
-    &["τριτον", "thirdly", "number three", "number 3"],
-    &["τεταρτον", "fourthly", "number four", "number 4"],
-    &["πεμπτον", "fifthly", "number five", "number 5"],
-    &["εκτον", "sixthly", "number six", "number 6"],
-    &["εβδομον", "seventhly", "number seven", "number 7"],
-    &["ογδοον", "eighthly", "number eight", "number 8"],
-    &["ενατον", "ninthly", "number nine", "number 9"],
-    &["δεκατον", "tenthly", "number ten", "number 10"],
+    &["πρωτον", "firstly"],
+    &["δευτερον", "secondly"],
+    &["τριτον", "thirdly"],
+    &["τεταρτον", "fourthly"],
+    &["πεμπτον", "fifthly"],
+    &["εκτον", "sixthly"],
+    &["εβδομον", "seventhly"],
+    &["ογδοον", "eighthly"],
+    &["ενατον", "ninthly"],
+    &["δεκατον", "tenthly"],
 ];
 
 /// A joining word at the end of an item, before the next marker.
@@ -137,7 +137,7 @@ mod tests {
             spoken_list("Two things: firstly the logo, secondly the colours. Then we ship.").as_deref(),
             Some("Two things:\n1. The logo\n2. The colours\nThen we ship.")
         );
-        assert_eq!(spoken_list("Number one milk, number two bread").as_deref(), Some("1. Milk\n2. Bread"));
+        assert_eq!(spoken_list("My number one priority is speed and number two is price."), None);
     }
 
     #[test]

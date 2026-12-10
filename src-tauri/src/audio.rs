@@ -278,20 +278,20 @@ pub fn pick_fallback(devices: &[DeviceInfo], current: &str) -> Option<String> {
 /// The microphone to open (0.9.25): the chosen one when it is there, else the
 /// first one of the user's earlier choices that is there, else the chosen one
 /// anyway (it falls back to the Windows default when it is missing, as before).
-/// `None` is the Windows default.
+/// `None` is the Windows default, and a user who picked it gets it: earlier
+/// choices only stand in for a named microphone that is missing.
 pub fn choose_device(chosen: Option<&str>, order: &[String], present: &[DeviceInfo]) -> Option<String> {
+    let chosen = chosen?;
     let here = |n: &str| present.iter().any(|d| d.name == n);
-    if let Some(c) = chosen.filter(|c| here(c)) {
-        return Some(c.to_string());
+    if here(chosen) {
+        return Some(chosen.to_string());
     }
-    order.iter().find(|n| here(n) && is_room_mic(n)).cloned().or_else(|| chosen.map(str::to_string))
+    order.iter().find(|n| here(n) && is_room_mic(n)).cloned().or_else(|| Some(chosen.to_string()))
 }
 
 /// The microphone to open now, from the settings and the devices there are.
 pub fn preferred_device(audio: &crate::settings::AudioSettings) -> Option<String> {
-    if audio.device_name.is_none() && audio.device_order.is_empty() {
-        return None;
-    }
+    audio.device_name.as_ref()?;
     choose_device(audio.device_name.as_deref(), &audio.device_order, &list_devices())
 }
 
@@ -923,6 +923,8 @@ mod tests {
         let laptop = vec![d("Microphone Array (Realtek)")];
         assert_eq!(choose_device(Some("Headset (Jabra)"), &order, &laptop).as_deref(), Some("Headset (Jabra)"));
         assert_eq!(choose_device(None, &[], &laptop), None);
+        // The Windows default chosen on purpose stays the default.
+        assert_eq!(choose_device(None, &order, &both), None);
     }
 
     #[test]

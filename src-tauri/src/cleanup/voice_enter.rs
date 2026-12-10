@@ -145,8 +145,8 @@ pub(super) fn match_at(folded: &[char], at: usize, phrase: &str) -> Option<usize
 
 /// Splits a dictation where "νέο μήνυμα" or "new message" was said, so each
 /// part goes as a message of its own. The phrase counts only where it stands
-/// apart from the sentence: after the start, a punctuation mark or "και", and
-/// before the end, a punctuation mark or a capital. "Σου έστειλα νέο μήνυμα
+/// apart from the sentence: after the start, a punctuation mark, or "και" after
+/// one; before the end or a punctuation mark. "Σου έστειλα νέο μήνυμα
 /// χθες" stays one message. Returns the messages and whether the phrase also
 /// closed the dictation, which asks for an Enter after the last one. Text
 /// without the phrase comes back as one message.
@@ -171,10 +171,12 @@ pub fn split_messages(text: &str) -> (Vec<String>, bool) {
         let b = before.trim_end();
         let last: String = b.chars().rev().take_while(|c| !c.is_whitespace()).collect::<Vec<_>>().into_iter().rev().collect();
         let last_folded: String = last.chars().map(fold).collect();
-        let apart_before = b.is_empty() || b.ends_with(punct) || JOINERS.contains(&last_folded.as_str());
-        // After: the end, a mark, or a capital that starts the next message.
+        let after_joiner = || JOINERS.contains(&last_folded.as_str()) && b[..b.len() - last.len()].trim_end().ends_with(punct);
+        let apart_before = b.is_empty() || b.ends_with(punct) || after_joiner();
+        // After: the end or a mark. A capital is not enough: "νέο μήνυμα
+        // Μαρίας" is a name that follows, and cutting there sends a message.
         let next = chars[end..].iter().find(|c| !c.is_whitespace());
-        let apart_after = next.is_none_or(|&c| punct(c) || c.is_uppercase());
+        let apart_after = next.is_none_or(|&c| punct(c));
         if apart_before && apart_after {
             cuts.push((i, end));
             i = end;
@@ -212,7 +214,9 @@ pub fn split_messages(text: &str) -> (Vec<String>, bool) {
     let mut from = 0;
     for &(s, e) in &cuts {
         let piece: String = chars[from..s].iter().collect();
-        let piece = tidy_end(&tidy_start(&piece));
+        // The first message keeps its start as it is: it may carry on an
+        // earlier part of the dictation, or capitals may be switched off.
+        let piece = if from == 0 { tidy_end(piece.trim_start()) } else { tidy_end(&tidy_start(&piece)) };
         if !piece.is_empty() {
             out.push(piece);
         }
@@ -244,6 +248,8 @@ mod tests {
         // At the start it only goes away.
         assert_eq!(split_messages("Νέο μήνυμα. Έρχομαι."), (v(&["Έρχομαι."]), false));
         assert_eq!(split_messages("Νέο μήνυμα."), (Vec::<String>::new(), true));
+        // A first message that carries on an earlier part keeps its small letter.
+        assert_eq!(split_messages("και το ψωμί. Νέο μήνυμα. Τα λέμε."), (v(&["και το ψωμί.", "Τα λέμε."]), false));
     }
 
     #[test]
@@ -254,6 +260,8 @@ mod tests {
             "Γράψε ένα νέο μήνυμα για τον Γιώργο.",
             "I got a new message from her.",
             "Το νέο μηνυματάκι ήρθε.",
+            "Πήρα τηλέφωνο και νέο μήνυμα, όχι απάντηση.",
+            "Ναι, νέο μήνυμα Μαρίας ήρθε.",
             "",
         ];
         for t in keep {

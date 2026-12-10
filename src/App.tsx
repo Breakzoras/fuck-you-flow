@@ -93,14 +93,13 @@ export default function App() {
     // The notepad's "do not show again" box writes the settings from the
     // program side. Without this the open Settings page would still hold the
     // old copy and put the window back on the next save.
-    const unHome = listen("lalia://go-home", () => setPage("home"));
     const un3 = listen("lalia://settings-changed", () => api.getSettings().then(setSettingsState).catch(() => {}));
     const iv = setInterval(() => api.snapshot().then(setSnap).catch(() => {}), 2000);
     return () => {
       cancelled = true;
       un1.then((f) => f());
       un2.then((f) => f());
-      unHome.then((f) => f()); un3.then((f) => f());
+      un3.then((f) => f());
       clearInterval(iv);
     };
   }, [loadAttempt]);

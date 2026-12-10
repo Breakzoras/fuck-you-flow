@@ -305,7 +305,6 @@ const POOR_AUDIO_SNR_DB: f32 = 12.0;
 const POOR_AUDIO_NOTE_EVERY_SECS: u64 = 600;
 static POOR_AUDIO_NOTED_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Whether the note about noisy sound may be shown now, and if so, marks it shown.
 /// A new microphone waits on Home for a yes or no (0.9.25): the first message
 /// after it was plugged in says so on the pill, once for each microphone. The
 /// window itself is never pulled in front, where it would take the keyboard
@@ -321,6 +320,7 @@ fn new_mic_note_due(offered: Option<&str>) -> bool {
     true
 }
 
+/// Whether the note about noisy sound may be shown now, and if so, marks it shown.
 fn poor_audio_note_due(now_secs: u64) -> bool {
     let last = POOR_AUDIO_NOTED_AT.load(std::sync::atomic::Ordering::SeqCst);
     if last != 0 && now_secs.saturating_sub(last) < POOR_AUDIO_NOTE_EVERY_SECS {
@@ -939,7 +939,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
     // Windows keeps the microphone from desktop apps: only silence would come
     // in. Say so and open the page with the switch (once a run), instead of
     // a recording that ends in "nothing heard" (0.9.25).
-    if let Some(which) = tokio::task::spawn_blocking(crate::mic_privacy::blocked).await.ok().flatten() {
+    if let Some(which) = tokio::task::spawn_blocking(crate::mic_privacy::blocked).await.ok().flatten().filter(|w| crate::mic_privacy::surely_blocked(Some(w))) {
         tracing::warn!("Windows privacy keeps the microphone away ({which}); not recording");
         crate::journal::warn("record.mic_privacy", serde_json::json!({ "switch": which }));
         overlay::emit_state(app, OverlayPayload { state: OverlayState::MicUnavailable, message: Some("msg_mic_privacy".into()), preview: None, can_retry: false, seconds: 0.0, movable: false });
@@ -1135,8 +1135,17 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
             if !warned_silent && offset_secs == 0.0 && mic_sounds_dead(loudest, secs - silence_from) {
                 warned_silent = true;
                 tracing::warn!("the microphone sends silence: loudest peak {loudest:.5} after {secs:.1} s");
-                crate::journal::warn("record.silent_mic", serde_json::json!({ "peak": loudest, "seconds": secs }));
-                overlay::emit_state(&app2, OverlayPayload { state: OverlayState::MicUnavailable, message: Some("msg_mic_silent".into()), preview: None, can_retry: false, seconds: secs, movable: false });
+                // Silence and a privacy switch off: the switch is the likely
+                // reason, so the note names it and opens its page.
+                let privacy = tokio::task::spawn_blocking(crate::mic_privacy::blocked).await.ok().flatten();
+                crate::journal::warn("record.silent_mic", serde_json::json!({ "peak": loudest, "seconds": secs, "privacy": privacy }));
+                let note = if privacy.is_some() {
+                    crate::mic_privacy::open_settings_once();
+                    "msg_mic_privacy"
+                } else {
+                    "msg_mic_silent"
+                };
+                overlay::emit_state(&app2, OverlayPayload { state: OverlayState::MicUnavailable, message: Some(note.into()), preview: None, can_retry: false, seconds: secs, movable: false });
             }
             // At the limit, wait for the next piece to end and cut there, so
             // the part handed over is exactly the pieces already with the
@@ -1905,21 +1914,16 @@ async fn process(
             send_enter = true;
         }
     }
-    // "Πρώτον..., δεύτερον..." as a numbered list. Not in a terminal or code,
-    // where a new line runs a command or breaks a line of code.
-    if settings.cleanup.spoken_lists && ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal {
-        if let Some(list) = crate::cleanup::lists::spoken_list(&final_text) {
-            tracing::info!("spoken list: {} item(s)", list.lines().filter(|l| l.split_once(". ").is_some_and(|(n, _)| n.parse::<u32>().is_ok())).count());
-            final_text = list;
-        }
-    }
+    // In a terminal or code a new line runs a command or breaks a line of code:
+    // neither the message split nor the list writes one there.
+    let lines_safe = ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal;
     // Never send a message with a hole in it: a lost part or a piece the engine
     // failed on keeps the Enter back, so the user can fill it in first.
     let whole = carried.lost.is_none() && carried.missed == 0 && missed == 0;
     // "Νέο μήνυμα": one message per part, Enter between them. Not with a hole
     // in the dictation, for the same reason as the Enter itself.
     let mut messages: Vec<String> = Vec::new();
-    if settings.insertion.voice_new_message && !earlier && whole {
+    if settings.insertion.voice_new_message && lines_safe && !earlier && whole {
         let (parts, closes) = crate::cleanup::voice_enter::split_messages(&final_text);
         if parts.len() != 1 || closes || parts[0] != final_text {
             tracing::info!("voice new message: {} message(s){}", parts.len(), if closes { ", and Enter after the last" } else { "" });
@@ -1928,6 +1932,22 @@ async fn process(
             if parts.len() > 1 {
                 messages = parts;
             }
+        }
+    }
+    // "Πρώτον..., δεύτερον..." as a numbered list, inside each message. Not
+    // when the words are typed key by key: each new line would be a real
+    // Enter, and a chat box would send every line on its own.
+    if settings.cleanup.spoken_lists && lines_safe && settings.insertion.method != InsertionMethod::Type {
+        let listed = |t: &str| crate::cleanup::lists::spoken_list(t);
+        if messages.is_empty() {
+            if let Some(list) = listed(&final_text) {
+                tracing::info!("spoken list made");
+                final_text = list;
+            }
+        } else if messages.iter().any(|m| listed(m).is_some()) {
+            tracing::info!("spoken list made inside a message");
+            messages = messages.iter().map(|m| listed(m).unwrap_or_else(|| m.clone())).collect();
+            final_text = messages.join("\n");
         }
     }
     if send_enter && final_text.trim().is_empty() && !whole {
@@ -1976,6 +1996,9 @@ async fn process(
     // allowed to vanish into the clipboard unseen: this holds the line that
     // explains where they went, and the notepad below shows them.
     let mut not_landed: Option<&'static str> = None;
+    // Messages that were not sent when one of several did not go in: the
+    // notepad shows only these, so nothing already sent appears twice.
+    let mut unsent: Option<String> = None;
     let (status, state, message) = if !target_alive {
         let r = tokio::task::spawn_blocking({
             let t = final_text.clone();
@@ -2002,7 +2025,7 @@ async fn process(
         let report = tokio::task::spawn_blocking(move || {
             // focus back to the target if it drifted
             if insertion::foreground_hwnd() != target.hwnd && !insertion::restore_focus(&target) {
-                return (insertion::copy_only(&text), true);
+                return (insertion::copy_only(&text), true, None);
             }
             let put = |t: &str| match method {
                 InsertionMethod::CopyOnly => insertion::copy_only(t),
@@ -2017,12 +2040,16 @@ async fn process(
                 for (i, m) in messages.iter().enumerate() {
                     let r = put(m);
                     if i + 1 == messages.len() {
-                        return (r, false);
+                        return (r, false, None);
                     }
                     let went_in = matches!(r.outcome, InsertOutcome::Pasted | InsertOutcome::PastedNoRestore | InsertOutcome::Typed | InsertOutcome::PasteUnconfirmed);
-                    if !went_in || insertion::foreground_hwnd() != target.hwnd {
+                    let moved = insertion::foreground_hwnd() != target.hwnd;
+                    if !went_in || moved {
                         tracing::warn!("voice new message: message {} of {} did not go in; the rest goes to the clipboard", i + 1, messages.len());
-                        return (insertion::copy_only(&messages[i..].join("\n")), true);
+                        // A message that went in before the window changed
+                        // stays where it is; only the ones after it are left.
+                        let rest = if went_in { messages[i + 1..].join("\n") } else { messages[i..].join("\n") };
+                        return (insertion::copy_only(&rest), moved, Some(rest));
                     }
                     std::thread::sleep(Duration::from_millis(VOICE_ENTER_DELAY_MS));
                     insertion::press_enter();
@@ -2030,11 +2057,12 @@ async fn process(
                     std::thread::sleep(Duration::from_millis(NEXT_MESSAGE_DELAY_MS));
                 }
             }
-            (put(&text), false)
+            (put(&text), false, None)
         })
         .await
-        .unwrap_or((insertion::InsertReport { outcome: InsertOutcome::Failed, method: "paste".into(), message: Some("insertion task crashed".into()), elapsed_ms: 0 }, false));
-        let (r, focus_lost) = report;
+        .unwrap_or((insertion::InsertReport { outcome: InsertOutcome::Failed, method: "paste".into(), message: Some("insertion task crashed".into()), elapsed_ms: 0 }, false, None));
+        let (r, focus_lost, rest) = report;
+        unsent = rest;
         tracing::info!("insertion: {:?} via {} in {} ms{}{}", r.outcome, r.method, r.elapsed_ms, if focus_lost { " (focus lost)" } else { "" }, r.message.as_deref().map(|m| format!(": {m}")).unwrap_or_default());
         let ok = matches!(r.outcome, crate::insertion::InsertOutcome::Pasted | crate::insertion::InsertOutcome::PastedNoRestore | crate::insertion::InsertOutcome::Typed | crate::insertion::InsertOutcome::PasteUnconfirmed);
         crate::journal::record(
@@ -2102,7 +2130,7 @@ async fn process(
     // the loss does; the clipboard still holds the text either way.
     if let Some(reason) = not_landed {
         if settings.insertion.notepad_when_lost {
-            crate::scratch::show(app, &final_text, reason, Some(ctx.friendly_name.clone()), "insert");
+            crate::scratch::show(app, unsent.as_deref().unwrap_or(&final_text), reason, Some(ctx.friendly_name.clone()), "insert");
         } else {
             tracing::info!("notepad suppressed by settings; the text is on the clipboard");
         }

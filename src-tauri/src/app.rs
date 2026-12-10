@@ -526,6 +526,11 @@ async fn watch_microphones(
     before: &mut Option<Vec<crate::audio::DeviceInfo>>,
     now: Vec<crate::audio::DeviceInfo>,
 ) {
+    // An empty list is a listing that failed more often than a PC with no
+    // microphone: taken as real, every microphone would look new next time.
+    if now.is_empty() {
+        return;
+    }
     let chosen = s.audio.device_name.as_deref();
     let idle = shared.snapshot.lock().phase == Phase::Idle;
     let known: Vec<String> = s.audio.device_order.iter().chain(&s.audio.device_declined).cloned().collect();
@@ -547,7 +552,6 @@ async fn watch_microphones(
             crate::journal::info("audio.new_mic", serde_json::json!({ "name": name }));
             shared.snapshot.lock().new_mic = Some(name);
             notify_main(app, "lalia://overlay");
-            notify_main(app, "lalia://go-home");
         }
         // The preferred microphone is back: move the warm stream to it.
         let changed = prev.len() != now.len() || prev.iter().any(|p| !now.iter().any(|d| d.name == p.name));
