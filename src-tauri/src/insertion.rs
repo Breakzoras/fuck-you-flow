@@ -1795,6 +1795,13 @@ pub fn press_enter() -> bool {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_RETURN, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, time: 0, dwExtraInfo: crate::hotkey::LALIA_INJECT_SIG } },
     };
+    // As before a paste: the stop chord may still be held, and Ctrl+Win+Enter
+    // turns Narrator on instead of sending anything.
+    let held = win::wait_for_modifier_release(Duration::from_millis(400));
+    if !held.is_empty() {
+        tracing::debug!("enter: modifiers still held after 400 ms: {held:?}; releasing them");
+    }
+    win::release_modifiers();
     let inputs = [key(false), key(true)];
     unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) == 2 }
 }

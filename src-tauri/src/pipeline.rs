@@ -273,21 +273,20 @@ const SILENT_MIC_PEAK: f32 = 0.0005;
 /// the recording is kept and one click brings the words back.
 const LANGUAGE_MISMATCH_IDLE_MS: u64 = 30_000;
 
-/// True once the recording has run long enough and its loudest moment is
-/// still digital silence: a muted or switched-off microphone.
 /// The wait between the paste and the Enter of "press enter". An Electron or
 /// Chromium box reads the clipboard 2 to 3 ms after Ctrl+V (measured 5
 /// September 2026) and then still has to draw the words; an Enter before that
 /// can send the message without them.
 const VOICE_ENTER_DELAY_MS: u64 = 150;
 
-/// A recording whose microphone sent nothing above `SILENT_MIC_PEAK` for this
-/// long moves to another real microphone, when there is one (0.9.25). Sooner
-/// than the warning: a working microphone passes the peak with room noise
-/// alone well within this time, and whatever was said into a dead one is lost
-/// either way. The one silent event in the developer's journal (10 December
-/// 2026, a wireless headset asleep) peaked at 0.00003.
-const DEAD_MIC_SWITCH_AFTER_SECS: f32 = 2.0;
+/// When the silence warning would appear, a recording whose every sample so far
+/// stayed under this peak moves to another real microphone instead, when there
+/// is one (0.9.25). Stricter than `SILENT_MIC_PEAK`, because moving costs more
+/// than a note: in a quarter of the developer's 1,899 kept recordings a working
+/// headset stayed under 0.0005 for the 0.2 s before speech, in 83 under 0.0001
+/// (10 December 2026). Dead ones measured 0.00002 (muted, 21 September) and
+/// 0.00003 (a wireless headset asleep, 10 December).
+const DEAD_MIC_PEAK: f32 = 0.0001;
 /// Below this many decibels between voice and noise, the note about noisy
 /// sound appears after the dictation (0.9.25). Speech recognition starts to
 /// slip there. The developer's 1,733 kept recordings of 4 s or more measured
@@ -315,6 +314,8 @@ const MIC_SWITCH_NOTE_TICKS: u32 = 75;
 /// tries the chosen one again, so a headset that woke up is used again.
 static MIC_SWITCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// True once the recording has run long enough and its loudest moment is
+/// still digital silence: a muted or switched-off microphone.
 fn mic_sounds_dead(loudest: f32, secs: f32) -> bool {
     secs >= SILENT_MIC_AFTER_SECS && loudest < SILENT_MIC_PEAK
 }
@@ -501,7 +502,23 @@ fn field_context(ctx: &AppContext, settings: &Settings) -> String {
     if settings.asr.provider != "whisper_local" {
         return String::new();
     }
-    ctx.nearby_text.as_deref().map(str::trim).unwrap_or_default().to_string()
+    field_tail(ctx.nearby_text.as_deref().unwrap_or_default())
+}
+
+/// The last words of the field, at most `FIELD_CONTEXT_CHARS`, starting at a
+/// word. Shorter than the 200 characters of earlier speech: a field can hold
+/// code, links or numbers, which cost the engine a token a character or more,
+/// and the engine drops the front of a prompt, where the dictionary names are.
+const FIELD_CONTEXT_CHARS: usize = 120;
+
+fn field_tail(text: &str) -> String {
+    let chars: Vec<char> = text.trim_end().chars().collect();
+    if chars.len() <= FIELD_CONTEXT_CHARS {
+        return chars.iter().collect::<String>().trim().to_string();
+    }
+    let tail = &chars[chars.len() - FIELD_CONTEXT_CHARS..];
+    let start = tail.iter().position(|c| c.is_whitespace()).map(|i| i + 1).unwrap_or(0);
+    tail[start..].iter().collect::<String>().trim().to_string()
 }
 
 fn join_prompt(hints: Option<String>, previous: &str) -> Option<String> {
@@ -1031,20 +1048,41 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
             // A microphone that sends nothing at all: move this recording to
             // another real one, when there is one. Only in the first part, as
             // with the warning below.
-            if switch_dead && !switch_tried && offset_secs == 0.0 && secs >= DEAD_MIC_SWITCH_AFTER_SECS && loudest < SILENT_MIC_PEAK {
+            // The meter's peak is one callback per tick, so the whole recording
+            // is read before deciding.
+            let all_quiet = || {
+                let r = shared2.audio.recorded_range(0, usize::MAX);
+                r.iter().fold(0f32, |m, s| m.max(s.abs())) < DEAD_MIC_PEAK
+            };
+            if switch_dead && !switch_tried && offset_secs == 0.0 && mic_sounds_dead(loudest, secs) && {
                 switch_tried = true;
+                all_quiet()
+            } {
                 let audio = shared2.audio.clone();
                 let moved = tokio::task::spawn_blocking(move || {
                     let current = audio.open_device().unwrap_or_default();
                     let target = crate::audio::pick_fallback(&crate::audio::list_devices(), &current)?;
-                    audio.open(Some(target.clone())).ok().map(|_| (current, target))
+                    // Marked before the open: a key released meanwhile stops
+                    // this task, but not the open, and the next dictation must
+                    // still go back to the chosen microphone.
+                    MIC_SWITCHED.store(true, std::sync::atomic::Ordering::SeqCst);
+                    match audio.open(Some(target.clone())) {
+                        Ok(_) => Some((current, target)),
+                        Err(e) => {
+                            // The old stream is closed before a new one opens,
+                            // so a failed move leaves no microphone at all.
+                            tracing::warn!("could not open '{target}' ({e}); back to '{current}'");
+                            let back = audio.open((!current.is_empty()).then_some(current));
+                            MIC_SWITCHED.store(back.is_err(), std::sync::atomic::Ordering::SeqCst);
+                            None
+                        }
+                    }
                 })
                 .await
                 .ok()
                 .flatten();
                 match moved {
                     Some((from, to)) => {
-                        MIC_SWITCHED.store(true, std::sync::atomic::Ordering::SeqCst);
                         loudest = 0.0;
                         silence_from = shared2.audio.recorded_seconds();
                         tracing::warn!("the microphone '{from}' sends silence; this recording moved to '{to}'");
@@ -1052,7 +1090,7 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
                         overlay::emit_state(&app2, OverlayPayload { state: OverlayState::MicUnavailable, message: Some("msg_mic_switched".into()), preview: None, can_retry: false, seconds: secs, movable: false });
                         switch_note_until = Some(n.wrapping_add(MIC_SWITCH_NOTE_TICKS));
                     }
-                    None => tracing::info!("the microphone sends silence and there is no other real one to move to"),
+                    None => tracing::info!("the microphone sends silence and it stays: no other real one, or it would not open"),
                 }
             }
             if switch_note_until.is_some_and(|until| n >= until) {
@@ -1393,13 +1431,12 @@ async fn process(
     // Noise that covers the voice: said once the words are in, so the user
     // knows why some came out wrong. Not on a retry, which reads the same sound.
     let snr = if earlier || is_retry { None } else { crate::audio::speech_to_noise_db(&samples) };
-    let poor_audio = !quiet
-        && settings.audio.warn_poor_audio
-        && snr.is_some_and(|d| d < POOR_AUDIO_SNR_DB)
-        && poor_audio_note_due(chrono::Utc::now().timestamp().max(0) as u64);
+    // Whether the note is shown is settled once the words are in, so a failed
+    // dictation does not use up its ten minutes.
+    let poor_audio = !quiet && settings.audio.warn_poor_audio && snr.is_some_and(|d| d < POOR_AUDIO_SNR_DB);
     if let Some(d) = snr.filter(|d| *d < POOR_AUDIO_SNR_DB) {
-        tracing::info!("noisy sound: the voice stands {d:.1} dB above the noise{}", if poor_audio { "" } else { " (note not shown)" });
-        crate::journal::info("record.poor_audio", serde_json::json!({ "snr_db": d, "noted": poor_audio }));
+        tracing::info!("noisy sound: the voice stands {d:.1} dB above the noise");
+        crate::journal::info("record.poor_audio", serde_json::json!({ "snr_db": d }));
     }
     if quiet && shared.audio.status() == crate::audio::StreamStatus::Error {
         tracing::warn!("the microphone stopped working during the recording, so there is no sound to read");
@@ -1834,6 +1871,19 @@ async fn process(
             send_enter = true;
         }
     }
+    // Never send a message with a hole in it: a lost part or a piece the engine
+    // failed on keeps the Enter back, so the user can fill it in first.
+    let whole = carried.lost.is_none() && carried.missed == 0 && missed == 0;
+    if send_enter && final_text.trim().is_empty() && !whole {
+        tracing::info!("voice enter alone held back: part of the dictation was lost");
+        if carried.lost.is_none() {
+            crate::journal::warn("record.pieces_missed", serde_json::json!({ "missed": missed + carried.missed, "audio_ms": audio_ms, "enter_held": true }));
+            emit(OverlayPayload { state: OverlayState::Failed, message: Some("msg_pieces_missed".into()), preview: None, can_retry: true, seconds: 0.0, movable: false });
+            done(LANGUAGE_MISMATCH_IDLE_MS);
+            return carry(carried, missed, Some((speech.clone(), ctx.clone())));
+        }
+        nothing_here!(1200)
+    }
     if send_enter && final_text.trim().is_empty() {
         // Only the phrase was said: nothing to paste, the key alone.
         let target = ctx.target.clone();
@@ -1925,7 +1975,7 @@ async fn process(
         // Chromium paste gives no receipt; 91% of the developer's pastes into
         // Claude, 20 November to 10 December 2026). Never after a copy to the
         // clipboard: the key would land somewhere the words are not.
-        if send_enter && ok && !focus_lost {
+        if send_enter && ok && !focus_lost && whole {
             let pressed = tokio::task::spawn_blocking(|| {
                 std::thread::sleep(Duration::from_millis(VOICE_ENTER_DELAY_MS));
                 insertion::press_enter()
@@ -1934,6 +1984,8 @@ async fn process(
             .unwrap_or(false);
             tracing::info!("voice enter after the paste: {}", if pressed { "pressed" } else { "not pressed" });
             crate::journal::info("insert.enter", serde_json::json!({ "alone": false, "pressed": pressed }));
+        } else if send_enter && !whole {
+            tracing::info!("voice enter held back: part of the dictation was lost");
         } else if send_enter {
             tracing::info!("voice enter skipped: the words did not go in ({:?})", r.outcome);
         }
@@ -1992,7 +2044,7 @@ async fn process(
         Some("msg_part_lost".to_string())
     } else if total_missed > 0 && message.is_none() {
         Some("msg_pieces_missed".to_string())
-    } else if poor_audio && message.is_none() && state == OverlayState::Success {
+    } else if poor_audio && message.is_none() && state == OverlayState::Success && poor_audio_note_due(chrono::Utc::now().timestamp().max(0) as u64) {
         Some("msg_poor_audio".to_string())
     } else {
         message
@@ -2541,7 +2593,13 @@ mod tests {
 
     #[test]
     fn join_prompt_combines_hints_and_previous_text() {
-        assert_eq!(join_prompt(None, ""), None);
+        let long_field = format!("{} τελευταίες λέξεις εδώ", "αρχή του πεδίου ".repeat(20));
+        let t = field_tail(&long_field);
+        assert!(t.chars().count() <= FIELD_CONTEXT_CHARS);
+        assert!(t.ends_with("τελευταίες λέξεις εδώ") && t.starts_with("αρχή") || t.starts_with("του") || t.starts_with("πεδίου"), "{t}");
+        assert_eq!(field_tail("  Γεια σου  
+"), "Γεια σου");
+                assert_eq!(join_prompt(None, ""), None);
         assert_eq!(join_prompt(Some("Luram".into()), ""), Some("Luram".into()));
         assert_eq!(join_prompt(None, "Καλημέρα."), Some("Καλημέρα.".into()));
         assert_eq!(join_prompt(Some("Luram".into()), "Καλημέρα."), Some("Luram Καλημέρα.".into()));

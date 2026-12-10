@@ -278,6 +278,8 @@ pub fn run() {
             // until the user waves the mouse over it ("ghost icon").
             if matches!(event, tauri::RunEvent::Exit) {
                 app::drop_tray(app);
+                // Music paused for a recording that the quit cut short.
+                crate::media::end_now();
                 // The last line of a normal run. Its absence at the end of a
                 // day's log means the process was killed rather than closed,
                 // which is the only way to tell a crash from a quit here:

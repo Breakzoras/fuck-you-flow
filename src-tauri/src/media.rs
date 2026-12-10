@@ -49,6 +49,9 @@ mod win {
         let Ok(sessions) = manager.GetSessions() else { return };
         let n = sessions.Size().unwrap_or(0);
         for i in 0..n {
+            if !WANTED.load(Ordering::SeqCst) {
+                break;
+            }
             let Ok(s) = sessions.GetAt(i) else { continue };
             if status(&s) != Some(Status::Playing) {
                 continue;
@@ -59,18 +62,32 @@ mod win {
                 paused.push(s);
             }
         }
+        // The recording ended while this ran, and the resume may have given up
+        // waiting for it: play back here what was paused too late.
+        if !WANTED.load(Ordering::SeqCst) {
+            play_list(&mut paused);
+        }
     }
 
-    fn play_paused() {
+    fn play_paused(wait: Duration) {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
-        // A pause that hangs in the system must not keep the music off for
-        // good, nor this thread forever.
-        let Some(mut paused) = PAUSED.try_lock_for(Duration::from_secs(5)) else {
-            tracing::warn!("media: the pause did not finish in 5 s; nothing played again");
+        // A pause that hangs in the system must not keep this thread forever;
+        // whatever it pauses after this is played back by the pause itself.
+        let Some(mut paused) = PAUSED.try_lock_for(wait) else {
+            tracing::warn!("media: the pause did not finish in time; it plays back what it paused itself");
             return;
         };
+        // A new recording already started: the music stays off for it, and its
+        // end plays it again.
+        if WANTED.load(Ordering::SeqCst) {
+            return;
+        }
+        play_list(&mut paused);
+    }
+
+    fn play_list(paused: &mut Vec<Session>) {
         for s in paused.drain(..) {
             let app = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
             if status(&s) != Some(Status::Paused) {
@@ -91,8 +108,22 @@ mod win {
         // Cleared first: a pause still on its way sees it and stops, and
         // whatever it already paused waits in the list for the line below.
         if WANTED.swap(false, Ordering::SeqCst) {
-            std::thread::spawn(play_paused);
+            std::thread::spawn(|| play_paused(Duration::from_secs(5)));
         }
+    }
+
+    /// For the app closing: no thread to outlive it, the music plays again
+    /// before the process ends.
+    pub fn end_now() {
+        WANTED.store(false, Ordering::SeqCst);
+        // On its own thread: the caller is the window thread, whose COM mode
+        // does not suit these calls. Waited for, up to three seconds.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            play_paused(Duration::from_secs(2));
+            let _ = tx.send(());
+        });
+        let _ = rx.recv_timeout(Duration::from_secs(3));
     }
 }
 
@@ -111,6 +142,12 @@ pub fn begin(enabled: bool) {
 pub fn end() {
     #[cfg(windows)]
     win::end();
+}
+
+/// The app is closing: play again what `begin` paused, and wait for it.
+pub fn end_now() {
+    #[cfg(windows)]
+    win::end_now();
 }
 
 #[cfg(all(test, windows))]
