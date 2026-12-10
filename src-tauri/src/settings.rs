@@ -321,6 +321,11 @@ pub struct InsertionSettings {
     /// Lu did the same evening: the clipboard alone is then the fallback.
     #[serde(default = "yes")]
     pub notepad_when_lost: bool,
+    /// "Press enter" said at the end of a dictation is taken off the text and
+    /// Enter is pressed after the paste (0.9.25). On by default, because the
+    /// phrase is only read at the very end of what was said.
+    #[serde(default = "yes")]
+    pub voice_enter: bool,
 }
 
 fn yes() -> bool {
@@ -337,6 +342,7 @@ impl Default for InsertionSettings {
             paste_settle_ms: 60,
             trailing_space: true,
             notepad_when_lost: true,
+            voice_enter: true,
         }
     }
 }

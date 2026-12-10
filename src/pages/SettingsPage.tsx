@@ -131,6 +131,7 @@ export default function SettingsPage({ engine }: { engine: EngineInfo | null }) 
           <Toggle label={t("restore_clip")} checked={draft.insertion.restore_clipboard} onChange={(v) => patch((s) => { s.insertion.restore_clipboard = v; return s; })} />
           <Toggle label={t("trailing_space")} checked={draft.insertion.trailing_space} onChange={(v) => patch((s) => { s.insertion.trailing_space = v; return s; })} />
           <Toggle label={t("notepad_when_lost")} hint={t("notepad_when_lost_hint")} checked={draft.insertion.notepad_when_lost} onChange={(v) => patch((s) => { s.insertion.notepad_when_lost = v; return s; })} />
+          <Toggle label={t("voice_enter")} hint={t("voice_enter_hint")} checked={draft.insertion.voice_enter ?? true} onChange={(v) => patch((s) => { s.insertion.voice_enter = v; return s; })} />
           <Field label={t("settle")}>
             <input type="number" min={40} max={2000} value={draft.insertion.paste_settle_ms} onChange={(e) => patch((s) => { s.insertion.paste_settle_ms = Number(e.target.value); return s; })} style={{ maxWidth: 160 }} />
           </Field>

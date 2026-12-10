@@ -275,6 +275,12 @@ const LANGUAGE_MISMATCH_IDLE_MS: u64 = 30_000;
 
 /// True once the recording has run long enough and its loudest moment is
 /// still digital silence: a muted or switched-off microphone.
+/// The wait between the paste and the Enter of "press enter". An Electron or
+/// Chromium box reads the clipboard 2 to 3 ms after Ctrl+V (measured 5
+/// September 2026) and then still has to draw the words; an Enter before that
+/// can send the message without them.
+const VOICE_ENTER_DELAY_MS: u64 = 150;
+
 fn mic_sounds_dead(loudest: f32, secs: f32) -> bool {
     secs >= SILENT_MIC_AFTER_SECS && loudest < SILENT_MIC_PEAK
 }
@@ -1711,10 +1717,39 @@ async fn process(
     if carried.open_end {
         final_text = crate::cleanup::deterministic::lower_continuing_start(&final_text);
     }
+    // "Press enter" at the very end of the whole dictation: the phrase comes
+    // off and Enter is pressed once the words are in (0.9.25). Never in an
+    // earlier part, which ends where the user only paused.
+    let mut send_enter = false;
+    if settings.insertion.voice_enter && !earlier {
+        let (rest, found) = crate::cleanup::voice_enter::strip_enter_command(&final_text);
+        if found {
+            final_text = rest;
+            send_enter = true;
+        }
+    }
+    if send_enter && final_text.trim().is_empty() {
+        // Only the phrase was said: nothing to paste, the key alone.
+        let target = ctx.target.clone();
+        let alive = insertion::window_alive(target.hwnd);
+        let pressed = alive
+            && tokio::task::spawn_blocking(move || {
+                (insertion::foreground_hwnd() == target.hwnd || insertion::restore_focus(&target)) && insertion::press_enter()
+            })
+            .await
+            .unwrap_or(false);
+        tracing::info!("voice enter alone: {}", if pressed { "pressed" } else { "not pressed, the window is gone or has no focus" });
+        crate::journal::info("insert.enter", serde_json::json!({ "alone": true, "pressed": pressed }));
+        let state = if pressed { OverlayState::Success } else { OverlayState::Failed };
+        emit(OverlayPayload { state, message: None, preview: Some("Enter".into()), can_retry: false, seconds: 0.0, movable: false });
+        done(1400);
+        return carry(carried, 0, None);
+    }
     let open_end = earlier && !crate::cleanup::deterministic::ends_sentence(&final_text);
     // An earlier part always ends on a space, whatever the target or the
     // setting, or its last word and the next part's first one run together.
-    let spaced = earlier || (settings.insertion.trailing_space && ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal);
+    // Not before an Enter: the message would leave with a space at its end.
+    let spaced = earlier || (!send_enter && settings.insertion.trailing_space && ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal);
     if spaced && !final_text.ends_with('\n') && !final_text.ends_with(' ') {
         final_text.push(' ');
     }
@@ -1780,6 +1815,22 @@ async fn process(
             }),
         );
         insertion_method = r.method.clone();
+        // Enter only after words that went in, or that most likely did (a
+        // Chromium paste gives no receipt; 91% of the developer's pastes into
+        // Claude, 20 November to 10 December 2026). Never after a copy to the
+        // clipboard: the key would land somewhere the words are not.
+        if send_enter && ok && !focus_lost {
+            let pressed = tokio::task::spawn_blocking(|| {
+                std::thread::sleep(Duration::from_millis(VOICE_ENTER_DELAY_MS));
+                insertion::press_enter()
+            })
+            .await
+            .unwrap_or(false);
+            tracing::info!("voice enter after the paste: {}", if pressed { "pressed" } else { "not pressed" });
+            crate::journal::info("insert.enter", serde_json::json!({ "alone": false, "pressed": pressed }));
+        } else if send_enter {
+            tracing::info!("voice enter skipped: the words did not go in ({:?})", r.outcome);
+        }
         match r.outcome {
             InsertOutcome::Pasted | InsertOutcome::PastedNoRestore | InsertOutcome::Typed => ("success".to_string(), OverlayState::Success, r.message),
             InsertOutcome::CopiedOnly if ctx.target.elevated => {

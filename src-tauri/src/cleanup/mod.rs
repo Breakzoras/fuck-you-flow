@@ -10,6 +10,7 @@ pub mod dictionary;
 pub mod questions;
 pub mod divergence;
 pub mod snippets;
+pub mod voice_enter;
 
 use serde::{Deserialize, Serialize};
 

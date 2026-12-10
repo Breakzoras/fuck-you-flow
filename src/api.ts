@@ -39,7 +39,7 @@ export interface Settings {
     auto_capitalize: boolean; llm_enabled: boolean; llm_model_path: string | null; cloud_cleanup_enabled: boolean;
     intonation_questions?: boolean;
   };
-  insertion: { method: InsertionMethod; restore_clipboard: boolean; paste_settle_ms: number; trailing_space: boolean; notepad_when_lost: boolean };
+  insertion: { method: InsertionMethod; restore_clipboard: boolean; paste_settle_ms: number; trailing_space: boolean; notepad_when_lost: boolean; voice_enter?: boolean };
   overlay: { position: OverlayPosition; custom_x: number; custom_y: number; monitor_name: string | null; hide_when_idle: boolean; scale: number; style: "full" | "minimal"; dock_edge: string; dock_along: number };
   privacy: {
     keep_history: boolean; retention_days: number | null; keep_audio: boolean; context_awareness: boolean;

@@ -1785,6 +1785,25 @@ pub mod linux {
 #[cfg(target_os = "linux")]
 pub use linux::{capture_target, copy_only, ensure_started, foreground_hwnd, paste, read_clipboard_string, restore_focus, type_text, window_alive};
 
+/// Presses Enter once, for "press enter" said at the end of a dictation
+/// (`cleanup::voice_enter`). Called only after the words went in, so a chat
+/// box sends the message the user just spoke. Returns whether the key went out.
+#[cfg(windows)]
+pub fn press_enter() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VK_RETURN};
+    let key = |up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_RETURN, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, time: 0, dwExtraInfo: crate::hotkey::LALIA_INJECT_SIG } },
+    };
+    let inputs = [key(false), key(true)];
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) == 2 }
+}
+
+#[cfg(not(windows))]
+pub fn press_enter() -> bool {
+    false
+}
+
 #[cfg(not(any(windows, target_os = "linux")))]
 pub fn capture_target() -> Target {
     Target::default()
