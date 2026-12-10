@@ -19,6 +19,7 @@ pub mod learning;
 pub mod local_api;
 pub mod logging;
 pub mod media;
+pub mod mic_privacy;
 pub mod milestones;
 pub mod models;
 pub mod overlay;

@@ -92,6 +92,7 @@ features = [
   "Win32_Media_Audio",
   # Per-app volume, to turn music down while the user speaks (src/media.rs, 0.9.25).
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Registry",
 ]
 
 [profile.release]

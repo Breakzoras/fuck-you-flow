@@ -936,6 +936,18 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
         return None;
     }
 
+    // Windows keeps the microphone from desktop apps: only silence would come
+    // in. Say so and open the page with the switch (once a run), instead of
+    // a recording that ends in "nothing heard" (0.9.25).
+    if let Some(which) = tokio::task::spawn_blocking(crate::mic_privacy::blocked).await.ok().flatten() {
+        tracing::warn!("Windows privacy keeps the microphone away ({which}); not recording");
+        crate::journal::warn("record.mic_privacy", serde_json::json!({ "switch": which }));
+        overlay::emit_state(app, OverlayPayload { state: OverlayState::MicUnavailable, message: Some("msg_mic_privacy".into()), preview: None, can_retry: false, seconds: 0.0, movable: false });
+        crate::mic_privacy::open_settings_once();
+        schedule_idle(app, shared, idle_timer, 6000);
+        return None;
+    }
+
     // 2. Microphone. After a dead-microphone switch the chosen one is opened
     // again: it may have come back since.
     let back_to_chosen = MIC_SWITCHED.swap(false, std::sync::atomic::Ordering::SeqCst);
