@@ -3709,6 +3709,131 @@
    "wrong": "Foro4NotFound",
    "correct": "404 Not Found",
    "for": "all"
+  },
+  {
+   "wrong": "διατριπτά",
+   "correct": "διακριτά",
+   "for": "el"
+  },
+  {
+   "wrong": "χρυσογεννιάτικο",
+   "correct": "χριστουγεννιάτικο",
+   "for": "el"
+  },
+  {
+   "wrong": "χρυσογεννιάτικα",
+   "correct": "χριστουγεννιάτικα",
+   "for": "el"
+  },
+  {
+   "wrong": "χρησιγεννιάτικο",
+   "correct": "χριστουγεννιάτικο",
+   "for": "el"
+  },
+  {
+   "wrong": "χρησιγεννιάτικα",
+   "correct": "χριστουγεννιάτικα",
+   "for": "el"
+  },
+  {
+   "wrong": "προστάρετε",
+   "correct": "ποστάρετε",
+   "for": "el"
+  },
+  {
+   "wrong": "περιστατωμένη",
+   "correct": "εμπεριστατωμένη",
+   "for": "el"
+  },
+  {
+   "wrong": "αντότητά",
+   "correct": "οντότητά",
+   "for": "el"
+  },
+  {
+   "wrong": "σφαμάρονται",
+   "correct": "σπαμάρονται",
+   "for": "el"
+  },
+  {
+   "wrong": "κατάσταμα",
+   "correct": "κατάστημα",
+   "for": "el"
+  },
+  {
+   "wrong": "λευταία",
+   "correct": "τελευταία",
+   "for": "el"
+  },
+  {
+   "wrong": "υπεθυμίζεις",
+   "correct": "υπενθυμίζεις",
+   "for": "el"
+  },
+  {
+   "wrong": "Άμπραβο",
+   "correct": "Α, μπράβο",
+   "for": "el"
+  },
+  {
+   "wrong": "πρόμειτ",
+   "correct": "prompt",
+   "for": "el"
+  },
+  {
+   "wrong": "Greeklist",
+   "correct": "Greeklish",
+   "for": "el"
+  },
+  {
+   "wrong": "γκρίκλις",
+   "correct": "Greeklish",
+   "for": "el"
+  },
+  {
+   "wrong": "μορφωποίηση",
+   "correct": "μορφοποίηση",
+   "for": "el"
+  },
+  {
+   "wrong": "δικαταστήσει",
+   "correct": "αντικαταστήσει",
+   "for": "el"
+  },
+  {
+   "wrong": "postάρουμε",
+   "correct": "ποστάρουμε",
+   "for": "el"
+  },
+  {
+   "wrong": "επιξηγηματικά",
+   "correct": "επεξηγηματικά",
+   "for": "el"
+  },
+  {
+   "wrong": "υπεραιτέρες",
+   "correct": "περαιτέρω",
+   "for": "el"
+  },
+  {
+   "wrong": "μήνυματά",
+   "correct": "μηνύματά",
+   "for": "el"
+  },
+  {
+   "wrong": "πρωτοκαλί",
+   "correct": "πορτοκαλί",
+   "for": "el"
+  },
+  {
+   "wrong": "τοπαμίνη",
+   "correct": "ντοπαμίνη",
+   "for": "el"
+  },
+  {
+   "wrong": "αγχώνι",
+   "correct": "αγχώνει",
+   "for": "el"
   }
  ]
 }
