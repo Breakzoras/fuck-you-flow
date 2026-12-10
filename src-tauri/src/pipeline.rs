@@ -490,6 +490,20 @@ impl Segmenter {
     }
 }
 
+/// The text already in the field, in front of the caret, given to the engine
+/// as what came before the first words (0.9.25): a reply continues in the
+/// wording, names and language of what is written there. It takes the place of
+/// the previous piece's text, which the first piece of a dictation does not
+/// have, so the dictionary names in front lose no room. Only with Context
+/// Awareness on, and only for the engine on this machine: the text never
+/// leaves it.
+fn field_context(ctx: &AppContext, settings: &Settings) -> String {
+    if settings.asr.provider != "whisper_local" {
+        return String::new();
+    }
+    ctx.nearby_text.as_deref().map(str::trim).unwrap_or_default().to_string()
+}
+
 fn join_prompt(hints: Option<String>, previous: &str) -> Option<String> {
     // Whisper reads the prompt as preceding context; keep the tail of the
     // previous phrase so wording and casing stay consistent across segments.
@@ -956,7 +970,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
 
     // 5. Level meter, length limit, and pieces sent on pauses.
     let gen = next_gen();
-    let segments: Arc<Mutex<Segmenter>> = Arc::new(Mutex::new(Segmenter::default()));
+    let segments: Arc<Mutex<Segmenter>> = Arc::new(Mutex::new(Segmenter { last_text: field_context(&ctx, &settings), ..Segmenter::default() }));
     *level_task = Some(start_level_task(app, shared, &settings, segments.clone(), gen, 0.0));
 
     Some(Session { mode, started: t0, ctx, cancel: false, segments, gen, part_offset: 0.0, prev_part: None })
@@ -1657,6 +1671,7 @@ async fn process(
             Some(TranscriptionRequest { wav: tail_wav.take().unwrap_or_default(), language: lang_code.clone(), prompt: tail_prompt, beam_size: settings.asr.beam_size, vad: settings.asr.vad })
         }
     } else {
+        let prompt = join_prompt(prompt, &field_context(&ctx, &settings));
         Some(TranscriptionRequest { wav: std::sync::Arc::unwrap_or_clone(wav), language: lang_code.clone(), prompt, beam_size: settings.asr.beam_size, vad: settings.asr.vad })
     };
     // Slightly wider than the engine client's own limit, so the client's error

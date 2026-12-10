@@ -444,7 +444,7 @@ function PrivacyTab({ draft, patch }: { draft: Settings; patch: (p: (s: Settings
         <input type="number" min={1} value={draft.privacy.retention_days ?? ""} onChange={(e) => patch((s) => { s.privacy.retention_days = e.target.value ? Number(e.target.value) : null; return s; })} style={{ maxWidth: 160 }} />
       </Field>
       <Toggle label={t("keep_audio")} checked={draft.privacy.keep_audio} onChange={(v) => patch((s) => { s.privacy.keep_audio = v; return s; })} />
-      <Toggle label={t("context")} checked={draft.privacy.context_awareness} onChange={(v) => patch((s) => { s.privacy.context_awareness = v; return s; })} />
+      <Toggle label={t("context")} hint={t("context_hint")} checked={draft.privacy.context_awareness} onChange={(v) => patch((s) => { s.privacy.context_awareness = v; return s; })} />
       <Toggle label={t("learning")} checked={draft.privacy.learning_enabled} onChange={(v) => patch((s) => { s.privacy.learning_enabled = v; return s; })} />
       <Toggle label={t("redact")} checked={draft.privacy.redact_logs} onChange={(v) => patch((s) => { s.privacy.redact_logs = v; return s; })} />
       <LocalDoor draft={draft} patch={patch} />

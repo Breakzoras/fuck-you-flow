@@ -204,7 +204,45 @@ pub mod uia {
     //! UI Automation: focused element inspection. Used for password detection
     //! and, when the user enabled Context Awareness, a little text near the caret.
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
-    use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationValuePattern, UIA_TextPatternId, UIA_ValuePatternId};
+    use windows::Win32::UI::Accessibility::{
+        CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationTextRange, IUIAutomationValuePattern, TextPatternRangeEndpoint_End,
+        TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_TextPatternId, UIA_ValuePatternId,
+    };
+
+    /// How much text in front of the caret is read. The engine is given at
+    /// most 200 characters of it (`pipeline::join_prompt`); a little more
+    /// leaves room to cut at a word.
+    const BEFORE_CARET: i32 = 300;
+
+    /// The text that ends where `anchor` starts: what stands before the caret
+    /// when `anchor` is the selection, or the end of the document when it is
+    /// an empty range at the end.
+    unsafe fn text_ending_at(anchor: &IUIAutomationTextRange) -> Option<String> {
+        let r = anchor.Clone().ok()?;
+        r.MoveEndpointByRange(TextPatternRangeEndpoint_End, anchor, TextPatternRangeEndpoint_Start).ok()?;
+        r.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -BEFORE_CARET).ok()?;
+        let t = r.GetText(BEFORE_CARET + 10).ok()?.to_string();
+        (!t.trim().is_empty()).then_some(t)
+    }
+
+    /// The text before the caret, or the end of the field when the app keeps
+    /// no caret for UI Automation. 0.9.24 and before read the first 400
+    /// characters of the field instead, which in a long message is its start.
+    unsafe fn text_before_caret(p: &IUIAutomationTextPattern) -> Option<String> {
+        if let Ok(sel) = p.GetSelection() {
+            if sel.Length().unwrap_or(0) > 0 {
+                if let Ok(caret) = sel.GetElement(0) {
+                    if let Some(t) = text_ending_at(&caret) {
+                        return Some(t);
+                    }
+                }
+            }
+        }
+        let doc = p.DocumentRange().ok()?;
+        let end = doc.Clone().ok()?;
+        end.MoveEndpointByRange(TextPatternRangeEndpoint_Start, &doc, TextPatternRangeEndpoint_End).ok()?;
+        text_ending_at(&end)
+    }
 
     #[derive(Debug, Clone, Default)]
     pub struct FocusInfo {
@@ -227,11 +265,7 @@ pub mod uia {
             let mut value_preview = None;
             if read_text && !is_password {
                 if let Ok(p) = el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
-                    if let Ok(range) = p.DocumentRange() {
-                        if let Ok(t) = range.GetText(400) {
-                            value_preview = Some(t.to_string());
-                        }
-                    }
+                    value_preview = text_before_caret(&p);
                 }
                 if value_preview.is_none() {
                     if let Ok(p) = el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) {
