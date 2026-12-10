@@ -90,6 +90,10 @@ features = [
   "Win32_Globalization",
   "Win32_Media",
   "Win32_Media_Audio",
+  # Pause what plays while the user speaks (src/media.rs, 0.9.25).
+  "Foundation",
+  "Media",
+  "Media_Control",
 ]
 
 [profile.release]

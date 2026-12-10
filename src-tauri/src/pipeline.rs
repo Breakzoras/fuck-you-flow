@@ -874,6 +874,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
     }
     shared.audio.start_recording();
     crate::sounds::play_start(settings.general.play_sounds);
+    crate::media::begin(settings.audio.pause_media);
     CAPTURE_ESCAPE.store(true, std::sync::atomic::Ordering::Relaxed);
 
     // 3. Engine warm? Recording proceeds anyway; the wait happens at release.
@@ -902,6 +903,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
         };
         if info.is_password {
             shared.audio.discard();
+            crate::media::end();
             CAPTURE_ESCAPE.store(false, std::sync::atomic::Ordering::Relaxed);
             overlay::emit_state(app, OverlayPayload { state: OverlayState::Sensitive, message: Some("password field".into()), preview: None, can_retry: false, seconds: 0.0, movable: false });
             set_phase(shared, Phase::Idle, false);
@@ -1138,6 +1140,7 @@ async fn drop_recording(shared: &Arc<Shared>, s: Session, level_task: &mut Optio
         j.abort();
     }
     shared.audio.discard();
+    crate::media::end();
     crate::spool::remove(s.gen);
     CAPTURE_ESCAPE.store(false, std::sync::atomic::Ordering::Relaxed);
     s.prev_part
@@ -1161,6 +1164,7 @@ async fn finalize(
 ) {
     stop_level_task(level_task).await;
     let rec = shared.audio.stop_recording();
+    crate::media::end();
     if !shared.settings.read().audio.keep_stream_warm {
         shared.audio.close();
     }

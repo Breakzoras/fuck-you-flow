@@ -191,6 +191,15 @@ pub struct AudioSettings {
     /// held key stops here instead, because twenty minutes of holding is a
     /// stuck key far more often than a speech.
     pub max_recording_seconds: u64,
+    /// Pause the music or video that plays while the user speaks, and play it
+    /// again after (`media`, 0.9.25).
+    pub pause_media: bool,
+    /// When the chosen microphone sends only silence, move this recording to
+    /// another real one (0.9.25). The choice in the settings stays as it was.
+    pub switch_dead_mic: bool,
+    /// Say so after a dictation whose sound was too noisy to read well
+    /// (0.9.25).
+    pub warn_poor_audio: bool,
 }
 
 /// Twenty minutes, Lu's choice on 4 November 2026.
@@ -223,6 +232,9 @@ impl Default for AudioSettings {
             preroll_ms: 350,
             min_speech_ms: 200,
             max_recording_seconds: DEFAULT_PART_SECONDS,
+            pause_media: true,
+            switch_dead_mic: true,
+            warn_poor_audio: true,
         }
     }
 }

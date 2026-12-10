@@ -27,7 +27,7 @@ export function languageName(code: string): string {
 export interface Settings {
   general: { ui_language: string; theme: string; skin?: string; autostart: boolean; first_run_done: boolean; language_confirmed?: boolean; play_sounds: boolean; machine_profiled?: boolean; debug_mode?: boolean; rated_on_github?: boolean; liked_app?: boolean; whats_new_seen?: string };
   hotkeys: { push_to_talk: string; hands_free: string; paste_last: string; tap_toggles_hands_free: boolean; tap_ms: number };
-  audio: { device_name: string | null; keep_stream_warm: boolean; preroll_ms: number; min_speech_ms: number; max_recording_seconds: number };
+  audio: { device_name: string | null; keep_stream_warm: boolean; preroll_ms: number; min_speech_ms: number; max_recording_seconds: number; pause_media?: boolean; switch_dead_mic?: boolean; warn_poor_audio?: boolean };
   language: { mode: LanguageMode; primary: string };
   asr: {
     provider: string; model_id: string; use_gpu: boolean; vad: boolean; threads: number; beam_size: number;

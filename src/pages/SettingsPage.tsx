@@ -188,6 +188,9 @@ function MicTab({ draft, patch }: { draft: Settings; patch: (p: (s: Settings) =>
       </div>
       <div className="meter" aria-label={t("level")}><div style={{ transform: `scaleX(${Math.min(1, Math.sqrt(level)).toFixed(3)})` }} /></div>
       <Toggle label={t("keep_warm")} hint={t("keep_warm_note")} checked={draft.audio.keep_stream_warm} onChange={(v) => patch((s) => { s.audio.keep_stream_warm = v; return s; })} />
+      <Toggle label={t("pause_media")} hint={t("pause_media_hint")} checked={draft.audio.pause_media ?? true} onChange={(v) => patch((s) => { s.audio.pause_media = v; return s; })} />
+      <Toggle label={t("switch_dead_mic")} hint={t("switch_dead_mic_hint")} checked={draft.audio.switch_dead_mic ?? true} onChange={(v) => patch((s) => { s.audio.switch_dead_mic = v; return s; })} />
+      <Toggle label={t("warn_poor_audio")} hint={t("warn_poor_audio_hint")} checked={draft.audio.warn_poor_audio ?? true} onChange={(v) => patch((s) => { s.audio.warn_poor_audio = v; return s; })} />
       <div className="grid2">
         <Field label={t("preroll")}><input type="number" min={0} max={1000} value={draft.audio.preroll_ms} onChange={(e) => patch((s) => { s.audio.preroll_ms = Number(e.target.value); return s; })} /></Field>
         <Field label={t("min_speech")}><input type="number" min={0} max={2000} value={draft.audio.min_speech_ms} onChange={(e) => patch((s) => { s.audio.min_speech_ms = Number(e.target.value); return s; })} /></Field>
