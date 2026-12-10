@@ -1874,6 +1874,14 @@ async fn process(
             send_enter = true;
         }
     }
+    // "Πρώτον..., δεύτερον..." as a numbered list. Not in a terminal or code,
+    // where a new line runs a command or breaks a line of code.
+    if settings.cleanup.spoken_lists && ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal {
+        if let Some(list) = crate::cleanup::lists::spoken_list(&final_text) {
+            tracing::info!("spoken list: {} item(s)", list.lines().filter(|l| l.split_once(". ").is_some_and(|(n, _)| n.parse::<u32>().is_ok())).count());
+            final_text = list;
+        }
+    }
     // Never send a message with a hole in it: a lost part or a piece the engine
     // failed on keeps the Enter back, so the user can fill it in first.
     let whole = carried.lost.is_none() && carried.missed == 0 && missed == 0;

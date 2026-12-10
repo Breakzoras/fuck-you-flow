@@ -115,6 +115,7 @@ export default function SettingsPage({ engine }: { engine: EngineInfo | null }) 
           <Toggle label={t("remove_fillers")} checked={draft.cleanup.remove_fillers} onChange={(v) => patch((s) => { s.cleanup.remove_fillers = v; return s; })} />
           <Toggle label={t("self_corr")} checked={draft.cleanup.resolve_self_corrections} onChange={(v) => patch((s) => { s.cleanup.resolve_self_corrections = v; return s; })} />
           <Toggle label={t("intonation_q")} hint={t("intonation_q_hint")} checked={draft.cleanup.intonation_questions ?? true} onChange={(v) => patch((s) => { s.cleanup.intonation_questions = v; return s; })} />
+          <Toggle label={t("spoken_lists")} hint={t("spoken_lists_hint")} checked={draft.cleanup.spoken_lists ?? true} onChange={(v) => patch((s) => { s.cleanup.spoken_lists = v; return s; })} />
           <Toggle label={t("auto_punct")} checked={draft.cleanup.auto_punctuate} onChange={(v) => patch((s) => { s.cleanup.auto_punctuate = v; return s; })} />
           <Toggle label={t("auto_cap")} checked={draft.cleanup.auto_capitalize} onChange={(v) => patch((s) => { s.cleanup.auto_capitalize = v; return s; })} />
           <Toggle label={t("hints")} checked={draft.asr.hints_from_dictionary} onChange={(v) => patch((s) => { s.asr.hints_from_dictionary = v; return s; })} />

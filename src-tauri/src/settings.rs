@@ -299,6 +299,9 @@ pub struct CleanupSettings {
     /// Add a question mark when the voice rises at the end of a phrase that
     /// has no question word. Tuned on the developer's voice; can misfire.
     pub intonation_questions: bool,
+    /// "Πρώτον..., δεύτερον..." becomes a numbered list, one item a line
+    /// (`cleanup::lists`, 0.9.25).
+    pub spoken_lists: bool,
 }
 
 impl Default for CleanupSettings {
@@ -313,6 +316,7 @@ impl Default for CleanupSettings {
             llm_model_path: None,
             cloud_cleanup_enabled: false,
             intonation_questions: true,
+            spoken_lists: true,
         }
     }
 }

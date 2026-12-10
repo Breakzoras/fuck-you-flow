@@ -28,7 +28,7 @@ const JOINERS: &[&str] = &["και", "and"];
 
 /// One character in lower case and without its Greek accent, so the phrase is
 /// found however the engine wrote it ("Πάτα Enter", "ΠΑΤΑ ENTER").
-fn fold(c: char) -> char {
+pub(super) fn fold(c: char) -> char {
     let c = c.to_lowercase().next().unwrap_or(c);
     match c {
         'ά' => 'α',
@@ -43,7 +43,7 @@ fn fold(c: char) -> char {
     }
 }
 
-fn is_word_char(c: char) -> bool {
+pub(super) fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '\''
 }
 
@@ -121,7 +121,7 @@ const BREAKS: &[&str] = &["νεο μηνυμα", "new message"];
 
 /// Where `phrase` stands at `at` in the folded text, words apart by any run of
 /// spaces: the end of the match.
-fn match_at(folded: &[char], at: usize, phrase: &str) -> Option<usize> {
+pub(super) fn match_at(folded: &[char], at: usize, phrase: &str) -> Option<usize> {
     let mut i = at;
     for (n, word) in phrase.split(' ').enumerate() {
         if n > 0 {
