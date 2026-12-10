@@ -615,6 +615,27 @@ pub fn analyze_speech(samples: &[f32], min_speech_ms: u64) -> Option<SpeechAnaly
     Some(SpeechAnalysis { total_ms, speech_ms, trimmed: samples[start..end].to_vec(), peak })
 }
 
+/// How far the voice stands above the noise in a recording, in decibels: the
+/// loud end of its 20 ms frames (95th percentile) against the quiet end (5th),
+/// the pauses between words. `None` under four seconds, where a sentence
+/// said without a pause leaves no quiet frames to read the noise from (0.9.25).
+pub fn speech_to_noise_db(samples: &[f32]) -> Option<f32> {
+    let frame = (TARGET_RATE / 50) as usize;
+    if samples.len() < frame * 200 {
+        return None;
+    }
+    let mut db: Vec<f32> = samples
+        .chunks_exact(frame)
+        .map(|c| {
+            let rms = (c.iter().map(|s| s * s).sum::<f32>() / frame as f32).sqrt();
+            20.0 * rms.max(1e-7).log10()
+        })
+        .collect();
+    db.sort_by(|a, b| a.total_cmp(b));
+    let at = |q: f32| db[((db.len() - 1) as f32 * q) as usize];
+    Some(at(0.95) - at(0.05))
+}
+
 /// Pitch shape of the last voiced stretch of an utterance, in semitones
 /// relative to the utterance's median pitch: (peak of the final stretch minus
 /// its start, level at the very end minus its start). Greek yes/no questions
@@ -820,6 +841,26 @@ mod tests {
             *s = 0.1;
         }
         assert!(!is_silent(&one));
+    }
+
+    #[test]
+    fn noise_that_covers_the_voice_is_measured_as_such() {
+        // A made-up voice: one second of tone, half a second of pause, repeated.
+        let voice = |n: usize| -> Vec<f32> {
+            (0..n).map(|i| if (i / 8000) % 3 == 2 { 0.0 } else { 0.3 * ((i as f32) * 0.07).sin() }).collect()
+        };
+        let mut seed: u32 = 7;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5
+        };
+        let clean: Vec<f32> = voice(16000 * 6).into_iter().map(|v| v + 0.0005 * noise()).collect();
+        let noisy: Vec<f32> = voice(16000 * 6).into_iter().map(|v| v + 0.35 * noise()).collect();
+        let c = speech_to_noise_db(&clean).unwrap();
+        let n = speech_to_noise_db(&noisy).unwrap();
+        assert!(c > 40.0, "clean {c}");
+        assert!(n < 12.0, "noisy {n}");
+        assert_eq!(speech_to_noise_db(&clean[..16000 * 3]), None);
     }
 
     #[test]

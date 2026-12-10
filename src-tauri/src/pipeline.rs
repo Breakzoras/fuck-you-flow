@@ -288,6 +288,26 @@ const VOICE_ENTER_DELAY_MS: u64 = 150;
 /// either way. The one silent event in the developer's journal (10 December
 /// 2026, a wireless headset asleep) peaked at 0.00003.
 const DEAD_MIC_SWITCH_AFTER_SECS: f32 = 2.0;
+/// Below this many decibels between voice and noise, the note about noisy
+/// sound appears after the dictation (0.9.25). Speech recognition starts to
+/// slip there. The developer's 1,733 kept recordings of 4 s or more measured
+/// 28 dB at the very worst and 58 dB in the middle (10 December 2026), so on
+/// an ordinary headset the note never appears.
+const POOR_AUDIO_SNR_DB: f32 = 12.0;
+/// At most one note about noisy sound in this many seconds: the room stays
+/// noisy for a while and the user heard it the first time.
+const POOR_AUDIO_NOTE_EVERY_SECS: u64 = 600;
+static POOR_AUDIO_NOTED_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Whether the note about noisy sound may be shown now, and if so, marks it shown.
+fn poor_audio_note_due(now_secs: u64) -> bool {
+    let last = POOR_AUDIO_NOTED_AT.load(std::sync::atomic::Ordering::SeqCst);
+    if last != 0 && now_secs.saturating_sub(last) < POOR_AUDIO_NOTE_EVERY_SECS {
+        return false;
+    }
+    POOR_AUDIO_NOTED_AT.store(now_secs, std::sync::atomic::Ordering::SeqCst);
+    true
+}
 /// How long the note about the switch stays on the badge, in meter ticks of
 /// 33 ms, before the badge shows the recording again.
 const MIC_SWITCH_NOTE_TICKS: u32 = 75;
@@ -1356,6 +1376,17 @@ async fn process(
     // wrong answer, so the state of the microphone is asked first.
     let analysis = crate::audio::analyze_speech(&samples, settings.audio.min_speech_ms);
     let quiet = !matches!(analysis.as_ref(), Some(a) if !a.trimmed.is_empty());
+    // Noise that covers the voice: said once the words are in, so the user
+    // knows why some came out wrong. Not on a retry, which reads the same sound.
+    let snr = if earlier || is_retry { None } else { crate::audio::speech_to_noise_db(&samples) };
+    let poor_audio = !quiet
+        && settings.audio.warn_poor_audio
+        && snr.is_some_and(|d| d < POOR_AUDIO_SNR_DB)
+        && poor_audio_note_due(chrono::Utc::now().timestamp().max(0) as u64);
+    if let Some(d) = snr.filter(|d| *d < POOR_AUDIO_SNR_DB) {
+        tracing::info!("noisy sound: the voice stands {d:.1} dB above the noise{}", if poor_audio { "" } else { " (note not shown)" });
+        crate::journal::info("record.poor_audio", serde_json::json!({ "snr_db": d, "noted": poor_audio }));
+    }
     if quiet && shared.audio.status() == crate::audio::StreamStatus::Error {
         tracing::warn!("the microphone stopped working during the recording, so there is no sound to read");
         crate::journal::record("warn", "record.mic_lost", serde_json::json!({ "samples": samples.len() }));
@@ -1946,11 +1977,15 @@ async fn process(
         Some("msg_part_lost".to_string())
     } else if total_missed > 0 && message.is_none() {
         Some("msg_pieces_missed".to_string())
+    } else if poor_audio && message.is_none() && state == OverlayState::Success {
+        Some("msg_poor_audio".to_string())
     } else {
         message
     };
+    let poor_note = message.as_deref() == Some("msg_poor_audio");
     let can_retry = state == OverlayState::Failed || lost_before.is_some();
-    let idle_ms = if lost_before.is_some() { LANGUAGE_MISMATCH_IDLE_MS } else if state == OverlayState::Success { 1400 } else { 4000 };
+    // The note about noisy sound needs time to be read.
+    let idle_ms = if lost_before.is_some() { LANGUAGE_MISMATCH_IDLE_MS } else if state == OverlayState::Success && !poor_note { 1400 } else { 4000 };
     emit(OverlayPayload { state: state.clone(), message, preview: Some(preview), can_retry, seconds: 0.0, movable: false });
     shared.snapshot.lock().last_transcript = Some(final_text.trim().to_string());
     // The recording is one file that the next dictation overwrites, so keeping
