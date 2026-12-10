@@ -251,6 +251,30 @@ pub fn list_devices() -> Vec<DeviceInfo> {
     out
 }
 
+/// Names of inputs that are no microphone in a room: virtual cables, noise
+/// filters and phone or camera relays, which hand over another device or
+/// nothing at all, and "loopback" inputs that record what the speakers play.
+/// Moving a dead microphone to Stereo Mix would write down the music.
+const NOT_A_ROOM_MIC: &[&str] = &[
+    "virtual", "voicemeeter", "vb-audio", "cable output", "krisp", "broadcast", "steam streaming", "camo",
+    "droidcam", "iriun", "obs", "sonar", "zoom", "teams", "stereo mix", "what u hear", "wave out", "loopback",
+    "στερεοφωνική μίξη",
+];
+
+/// An input that is a real microphone, as far as its name tells.
+pub fn is_room_mic(name: &str) -> bool {
+    let n = name.to_lowercase();
+    !NOT_A_ROOM_MIC.iter().any(|w| n.contains(w))
+}
+
+/// Where a recording can go when the microphone it uses sends only silence:
+/// the Windows default when that is another real microphone, otherwise the
+/// first other real one. `None` when there is no other (0.9.25).
+pub fn pick_fallback(devices: &[DeviceInfo], current: &str) -> Option<String> {
+    let usable = |d: &&DeviceInfo| d.name != current && is_room_mic(&d.name);
+    devices.iter().filter(usable).find(|d| d.is_default).or_else(|| devices.iter().find(usable)).map(|d| d.name.clone())
+}
+
 fn find_device(name: Option<&str>) -> Option<cpal::Device> {
     let host = cpal::default_host();
     match name {
@@ -796,6 +820,27 @@ mod tests {
             *s = 0.1;
         }
         assert!(!is_silent(&one));
+    }
+
+    #[test]
+    fn a_dead_microphone_moves_only_to_another_real_one() {
+        let d = |name: &str, is_default: bool| DeviceInfo { name: name.into(), is_default };
+        let devices = vec![
+            d("Microphone (Razer Barracuda X 2.4)", true),
+            d("Microphone (Camo)", false),
+            d("Stereo Mix (Realtek(R) Audio)", false),
+            d("CABLE Output (VB-Audio Virtual Cable)", false),
+        ];
+        // Only relays and loopbacks are left: nowhere to go.
+        assert_eq!(pick_fallback(&devices, "Microphone (Razer Barracuda X 2.4)"), None);
+        let mut more = devices.clone();
+        more.push(d("Microphone Array (Realtek(R) Audio)", false));
+        assert_eq!(pick_fallback(&more, "Microphone (Razer Barracuda X 2.4)").as_deref(), Some("Microphone Array (Realtek(R) Audio)"));
+        // The default wins when it is another real microphone.
+        let laptop = vec![d("Headset Microphone (Jabra)", false), d("Microphone Array (Intel Smart Sound)", true), d("Webcam Mic (C920)", false)];
+        assert_eq!(pick_fallback(&laptop, "Headset Microphone (Jabra)").as_deref(), Some("Microphone Array (Intel Smart Sound)"));
+        assert!(!is_room_mic("Microphone (NVIDIA Broadcast)"));
+        assert!(!is_room_mic("Στερεοφωνική μίξη (Realtek(R) Audio)"));
     }
 
     #[test]

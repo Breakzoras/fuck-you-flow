@@ -281,6 +281,20 @@ const LANGUAGE_MISMATCH_IDLE_MS: u64 = 30_000;
 /// can send the message without them.
 const VOICE_ENTER_DELAY_MS: u64 = 150;
 
+/// A recording whose microphone sent nothing above `SILENT_MIC_PEAK` for this
+/// long moves to another real microphone, when there is one (0.9.25). Sooner
+/// than the warning: a working microphone passes the peak with room noise
+/// alone well within this time, and whatever was said into a dead one is lost
+/// either way. The one silent event in the developer's journal (10 December
+/// 2026, a wireless headset asleep) peaked at 0.00003.
+const DEAD_MIC_SWITCH_AFTER_SECS: f32 = 2.0;
+/// How long the note about the switch stays on the badge, in meter ticks of
+/// 33 ms, before the badge shows the recording again.
+const MIC_SWITCH_NOTE_TICKS: u32 = 75;
+/// The recording moved away from the chosen microphone. The next dictation
+/// tries the chosen one again, so a headset that woke up is used again.
+static MIC_SWITCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn mic_sounds_dead(loudest: f32, secs: f32) -> bool {
     secs >= SILENT_MIC_AFTER_SECS && loudest < SILENT_MIC_PEAK
 }
@@ -849,8 +863,13 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
         return None;
     }
 
-    // 2. Microphone.
-    if !shared.audio.is_open() || !shared.audio.is_alive() {
+    // 2. Microphone. After a dead-microphone switch the chosen one is opened
+    // again: it may have come back since.
+    let back_to_chosen = MIC_SWITCHED.swap(false, std::sync::atomic::Ordering::SeqCst);
+    if back_to_chosen {
+        tracing::info!("opening the chosen microphone again after last time's switch");
+    }
+    if back_to_chosen || !shared.audio.is_open() || !shared.audio.is_alive() {
         let audio = shared.audio.clone();
         let dev = settings.audio.device_name.clone();
         match tokio::task::spawn_blocking(move || audio.open(dev)).await {
@@ -941,6 +960,7 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
     };
     let (beam, vad, min_speech_ms) = (settings.asr.beam_size, settings.asr.vad, settings.audio.min_speech_ms);
     let language = settings.language.clone();
+    let switch_dead = settings.audio.switch_dead_mic;
     tokio::spawn(async move {
         // What is heard also goes to disk every two seconds, so a crash in
         // the middle of a long dictation leaves the sound behind (`spool`).
@@ -949,6 +969,10 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
         let mut n: u32 = 0;
         let mut loudest: f32 = 0.0;
         let mut warned_silent = false;
+        let mut switch_tried = false;
+        // Where the silence is counted from: the start, or the switch.
+        let mut silence_from: f32 = 0.0;
+        let mut switch_note_until: Option<u32> = None;
         // The cut of the last piece when the limit was reached (see below).
         let mut limit_cut: Option<usize> = None;
         loop {
@@ -970,7 +994,39 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
             // recording goes on, so nothing is lost if they unmute and talk.
             // Only in the first part: a later one starts at a pause, and a
             // quiet headset during a long thinking pause is not a dead one.
-            if !warned_silent && offset_secs == 0.0 && mic_sounds_dead(loudest, secs) {
+            // A microphone that sends nothing at all: move this recording to
+            // another real one, when there is one. Only in the first part, as
+            // with the warning below.
+            if switch_dead && !switch_tried && offset_secs == 0.0 && secs >= DEAD_MIC_SWITCH_AFTER_SECS && loudest < SILENT_MIC_PEAK {
+                switch_tried = true;
+                let audio = shared2.audio.clone();
+                let moved = tokio::task::spawn_blocking(move || {
+                    let current = audio.open_device().unwrap_or_default();
+                    let target = crate::audio::pick_fallback(&crate::audio::list_devices(), &current)?;
+                    audio.open(Some(target.clone())).ok().map(|_| (current, target))
+                })
+                .await
+                .ok()
+                .flatten();
+                match moved {
+                    Some((from, to)) => {
+                        MIC_SWITCHED.store(true, std::sync::atomic::Ordering::SeqCst);
+                        loudest = 0.0;
+                        silence_from = shared2.audio.recorded_seconds();
+                        tracing::warn!("the microphone '{from}' sends silence; this recording moved to '{to}'");
+                        crate::journal::warn("record.mic_switched", serde_json::json!({ "from": from, "to": to, "seconds": secs }));
+                        overlay::emit_state(&app2, OverlayPayload { state: OverlayState::MicUnavailable, message: Some("msg_mic_switched".into()), preview: None, can_retry: false, seconds: secs, movable: false });
+                        switch_note_until = Some(n.wrapping_add(MIC_SWITCH_NOTE_TICKS));
+                    }
+                    None => tracing::info!("the microphone sends silence and there is no other real one to move to"),
+                }
+            }
+            if switch_note_until.is_some_and(|until| n >= until) {
+                switch_note_until = None;
+                let state = if hands_free { OverlayState::HandsFree } else { OverlayState::Recording };
+                overlay::emit_state(&app2, OverlayPayload { state, message: None, preview: None, can_retry: false, seconds: offset_secs + secs, movable: false });
+            }
+            if !warned_silent && offset_secs == 0.0 && mic_sounds_dead(loudest, secs - silence_from) {
                 warned_silent = true;
                 tracing::warn!("the microphone sends silence: loudest peak {loudest:.5} after {secs:.1} s");
                 crate::journal::warn("record.silent_mic", serde_json::json!({ "peak": loudest, "seconds": secs }));
