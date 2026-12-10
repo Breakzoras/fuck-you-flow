@@ -114,6 +114,7 @@ fn classify_process(proc_name: &str, title: &str) -> (AppCategory, &'static str)
         "cmd.exe" | "powershell.exe" | "pwsh.exe" | "conhost.exe" | "mintty.exe" | "alacritty.exe" | "wezterm-gui.exe" => (AppCategory::Terminal, "Terminal"),
         "claude.exe" => (AppCategory::AiChat, "Claude"),
         "chatgpt.exe" => (AppCategory::AiChat, "ChatGPT"),
+        "grok bot.exe" => (AppCategory::AiChat, "Grok"),
         "chrome.exe" | "msedge.exe" | "firefox.exe" | "brave.exe" | "opera.exe" | "vivaldi.exe" | "arc.exe" => classify_browser(&t),
         _ => (AppCategory::Unknown, "Application"),
     }

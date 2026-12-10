@@ -238,6 +238,27 @@ fn last_request_start(cut: usize, prev_cut: usize, tail_speech_samples: usize, h
     }
 }
 
+/// The least speech a last piece needs, after earlier pieces of the same
+/// dictation were heard, to be sent although it stays under `min_speech_ms`.
+/// Below it a click or a breath is all there is.
+const QUIET_TAIL_MIN_MS: u64 = 100;
+
+/// The speech in a last piece too quiet or too short for the usual gate, or
+/// None when even this lower bar finds nothing.
+/// The last half second is left out: the key that stops a hands-free
+/// recording clicks into the microphone there.
+fn quiet_tail_speech(tail: &[f32]) -> Option<Vec<f32>> {
+    let before_key = &tail[..tail.len().saturating_sub(QUIET_TAIL_KEY_MS * 16)];
+    crate::audio::analyze_speech(before_key, QUIET_TAIL_MIN_MS).map(|a| a.trimmed).filter(|t| !t.is_empty())
+}
+const QUIET_TAIL_KEY_MS: usize = 500;
+
+/// What a quiet last stretch gave, kept only when it is no known phantom
+/// line and the engine did not call it silence.
+fn keep_quiet_tail(text: &str, no_speech_prob: Option<f32>) -> bool {
+    !text.trim().is_empty() && !is_hallucination(text) && no_speech_prob.unwrap_or(0.0) <= 0.6
+}
+
 /// How long a recording may stay without a trace of sound before the bar says
 /// the microphone sends nothing, and the loudest peak that still counts as
 /// "nothing". A muted headset measured 0.00002 on 21 September 2026. The same
@@ -846,6 +867,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
         }
     }
     shared.audio.start_recording();
+    crate::sounds::play_start(settings.general.play_sounds);
     CAPTURE_ESCAPE.store(true, std::sync::atomic::Ordering::Relaxed);
 
     // 3. Engine warm? Recording proceeds anyway; the wait happens at release.
@@ -912,6 +934,9 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
     let (beam, vad, min_speech_ms) = (settings.asr.beam_size, settings.asr.vad, settings.audio.min_speech_ms);
     let language = settings.language.clone();
     tokio::spawn(async move {
+        // What is heard also goes to disk every two seconds, so a crash in
+        // the middle of a long dictation leaves the sound behind (`spool`).
+        let mut spool = crate::spool::Spool::create(gen, (offset_secs * 1000.0) as u64);
         let mut tick = tokio::time::interval(Duration::from_millis(33));
         let mut n: u32 = 0;
         let mut loudest: f32 = 0.0;
@@ -926,6 +951,13 @@ fn start_level_task(app: &tauri::AppHandle, shared: &Arc<Shared>, settings: &Set
             loudest = loudest.max(level);
             let hands_free = shared2.snapshot.lock().hands_free;
             overlay::emit_level(&app2, level, offset_secs + secs, max_secs - secs, hands_free);
+            if n % crate::spool::FLUSH_EVERY_TICKS == 0 {
+                let len = shared2.audio.recorded_len();
+                if len > spool.written {
+                    let fresh = shared2.audio.recorded_range(spool.written, len);
+                    spool.append(&fresh);
+                }
+            }
             // Say it while the user can still do something about it. The
             // recording goes on, so nothing is lost if they unmute and talk.
             // Only in the first part: a later one starts at a pause, and a
@@ -1025,6 +1057,7 @@ async fn rollover(
     let head_secs = head.len() as f32 / 16000.0;
     tracing::info!("dictation part of {head_secs:.0} s handed over ({pieces} pieces); recording goes on");
     crate::journal::info("record.rollover", serde_json::json!({ "part_secs": head_secs, "pieces": pieces }));
+    let old_gen = s.gen;
     let Session { mode, started, ctx, segments, part_offset, prev_part, .. } = s;
     // The next part's first piece hears what was said just before the cut, as
     // every piece inside one recording does. Without it the new part started
@@ -1034,7 +1067,10 @@ async fn rollover(
         let (app, shared, recovery, ctx) = (app.clone(), shared.clone(), last_recovery.clone(), ctx.clone());
         tokio::spawn(async move {
             let mut no_timer = None;
-            process(&app, &shared, head, ctx, &recovery, &mut no_timer, false, Some(segments), PartRole::Earlier, prev_part).await
+            let out = process(&app, &shared, head, ctx, &recovery, &mut no_timer, false, Some(segments), PartRole::Earlier, prev_part).await;
+            // The part is written (or kept for Retry): its sound on disk has done its job.
+            crate::spool::remove(old_gen);
+            out
         })
     };
     let gen = next_gen();
@@ -1052,6 +1088,7 @@ async fn cancel(app: &tauri::AppHandle, shared: &Arc<Shared>, s: Session, level_
     crate::journal::info("record.cancelled", serde_json::json!({ "pieces": s.segments.lock().jobs.len() }));
     let earlier = drop_recording(shared, s, level_task).await;
     crate::hotkey::reset_pressed_state();
+    crate::sounds::play_stop(shared.settings.read().general.play_sounds);
     overlay::emit_state(app, OverlayPayload { state: OverlayState::Cancelled, message: None, preview: None, can_retry: false, seconds: 0.0, movable: false });
     finish_cancel(app, shared, idle_timer);
     earlier
@@ -1095,6 +1132,7 @@ async fn drop_recording(shared: &Arc<Shared>, s: Session, level_task: &mut Optio
         j.abort();
     }
     shared.audio.discard();
+    crate::spool::remove(s.gen);
     CAPTURE_ESCAPE.store(false, std::sync::atomic::Ordering::Relaxed);
     s.prev_part
 }
@@ -1121,7 +1159,10 @@ async fn finalize(
         shared.audio.close();
     }
     crate::hotkey::reset_pressed_state();
+    crate::sounds::play_stop(shared.settings.read().general.play_sounds);
+    let gen = s.gen;
     if s.cancel {
+        crate::spool::remove(gen);
         return;
     }
     if rec.overflowed {
@@ -1148,6 +1189,8 @@ async fn finalize(
     }
     let segments = s.segments.clone();
     process(app, shared, samples, s.ctx, last_recovery, idle_timer, false, Some(segments), PartRole::Whole, s.prev_part).await;
+    // Written, or failed and kept in memory and in `last.wav` for Retry.
+    crate::spool::remove(gen);
 }
 
 fn schedule_idle(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut Option<tokio::task::JoinHandle<()>>, ms: u64) {
@@ -1372,6 +1415,8 @@ async fn process(
     let mut tail_wav: Option<Vec<u8>> = None;
     let mut tail_prompt: Option<String> = None;
     let mut tail_silent = false;
+    // The last stretch went to the engine although it stayed under the gate.
+    let mut tail_quiet = false;
     // The engine and model that heard the pieces, for the History entry when
     // no last piece is heard after them (see below).
     let mut head_engine: Option<(String, String)> = None;
@@ -1454,7 +1499,20 @@ async fn process(
                     Some(a) if !a.trimmed.is_empty() => a.trimmed,
                     _ => Vec::new(),
                 };
-                let start = last_request_start(cut, prev_cut, tail_speech.len(), true);
+                // A last sentence said under the breath after a long pause
+                // stayed under the gate and was never heard (9 December 2026,
+                // 180 ms over it in a 127 s tail). It goes to the engine on
+                // its own: merged with the piece before it, the long silence
+                // between them could cost that piece its text too.
+                let (tail_speech, quiet_tail) = match tail_speech.is_empty().then(|| quiet_tail_speech(tail)).flatten() {
+                    Some(quiet) => {
+                        tracing::info!("segments: a quiet last stretch of {} ms goes to the engine on its own", quiet.len() / 16);
+                        (quiet, true)
+                    }
+                    None => (tail_speech, false),
+                };
+                tail_quiet = quiet_tail;
+                let start = last_request_start(cut, prev_cut, tail_speech.len(), !quiet_tail);
                 if start != cut {
                     // A last piece this short comes out as nonsense on its own
                     // (MIN_PIECE_MS). Hear it again with the piece before it,
@@ -1598,7 +1656,13 @@ async fn process(
     let raw = {
         // each piece gets the mark its voice asked for, the head ones only when
         // the piece after them starts a new sentence
-        let tail_text = apply_intonation(result.text.trim(), tail_pitch, settings.cleanup.intonation_questions);
+        let heard = if tail_quiet && !keep_quiet_tail(&result.text, result.no_speech_prob) {
+            tracing::info!("segments: the quiet last stretch gave nothing worth keeping");
+            ""
+        } else {
+            result.text.trim()
+        };
+        let tail_text = apply_intonation(heard, tail_pitch, settings.cleanup.intonation_questions);
         let mut parts: Vec<String> = mark_head_parts(&head_parts, &head_pitch, &tail_text, settings.cleanup.intonation_questions);
         if !tail_text.is_empty() {
             parts.push(tail_text);
@@ -2323,6 +2387,30 @@ mod tests {
         // only the tail of a long previous segment is kept
         let long: String = "α".repeat(300);
         assert_eq!(join_prompt(None, &long).unwrap().chars().count(), 200);
+    }
+
+    /// 9 December 2026: a sentence said under the breath after 75 s of
+    /// silence had 180 ms over the gate and was never heard.
+    #[test]
+    fn a_quiet_last_sentence_is_sent_but_silence_and_the_key_click_are_not() {
+        let tone = |ms: usize, amp: f32| (0..ms * 16).map(|i| (i as f32 * 0.2).sin() * amp).collect::<Vec<f32>>();
+        // RMS of a sine is amp / sqrt(2): 0.007 gives about 0.005, over 0.003
+        let mut murmur = vec![0.0f32; 16 * 75_000];
+        murmur.extend(tone(180, 0.007));
+        murmur.extend(vec![0.0f32; 16 * 2_000]);
+        assert!(crate::audio::analyze_speech(&murmur, 200).unwrap().trimmed.is_empty(), "the usual gate drops it");
+        assert!(quiet_tail_speech(&murmur).is_some_and(|t| t.len() < 16 * 1_000));
+        assert!(quiet_tail_speech(&vec![0.0f32; 16 * 60_000]).is_none());
+        // a click right before the end, where the stop key is pressed
+        let mut click = vec![0.0f32; 16 * 30_000];
+        click.extend(tone(150, 0.05));
+        click.extend(vec![0.0f32; 16 * 200]);
+        assert!(quiet_tail_speech(&click).is_none());
+        // what the engine makes of it
+        assert!(keep_quiet_tail("Σκέφτομαι τι θα πω.", Some(0.2)));
+        assert!(!keep_quiet_tail("Υπότιτλοι AUTHORWAVE", None));
+        assert!(!keep_quiet_tail("Ευχαριστώ.", Some(0.9)));
+        assert!(!keep_quiet_tail("  ", None));
     }
 
     #[test]

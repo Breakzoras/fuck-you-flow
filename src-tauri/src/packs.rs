@@ -621,4 +621,25 @@ mod tests {
             println!("{lang} v{} {} rules OK", pack.version, pack.rules.len());
         }
     }
+    /// The packs in a local folder before they go up:
+    ///   FYF_PACK_DIR=<repo>/dictionaries cargo test --lib packs::tests::local -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn local_packs_are_signed_and_a_changed_one_is_refused() {
+        let dir = std::path::PathBuf::from(std::env::var("FYF_PACK_DIR").expect("FYF_PACK_DIR"));
+        let index: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("index.json")).unwrap()).unwrap();
+        for (lang, entry) in index["packs"].as_object().unwrap() {
+            let data = std::fs::read(dir.join(format!("{lang}.json"))).unwrap();
+            let sig = std::fs::read_to_string(dir.join(format!("{lang}.json.sig"))).unwrap();
+            verify(&data, &sig).expect("signed with the update key");
+            let pack = parse(&data, lang).unwrap();
+            assert_eq!(pack.version, entry["version"].as_u64().unwrap());
+            assert_eq!(pack.rules.len() as u64, entry["rules"].as_u64().unwrap());
+            let mut changed = data.clone();
+            let at = changed.len() - 10;
+            changed[at] ^= 1;
+            assert!(verify(&changed, &sig).is_err(), "a changed {lang} pack must be refused");
+            println!("{lang} v{} {} rules OK, changed copy refused", pack.version, pack.rules.len());
+        }
+    }
 }

@@ -75,12 +75,20 @@ static DOUBLED_JOINER: Lazy<Regex> = Lazy::new(|| {
 /// replacement is 1..=3 words to avoid eating whole sentences.
 // One word before and one word after the corrector. Articles that get doubled
 // ("την την Παρασκευή") are collapsed by the repeated-word rule right after.
+// The word taken back is never "no" or "yes" itself: "No, no, I really mean
+// it" says no twice for emphasis, and it used to lose "No, no," (9 December
+// 2026). A doubled corrector may carry a comma between its two halves.
 static SELF_CORR_EN: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\b(\p{L}+),\s*(?:no no|no|correction),\s*(\p{L}+)\b").unwrap()
+    Regex::new(r"(?i)\b(?!(?:no|yes|nope)\b)(\p{L}+),\s*(?:no,?\s+no|no|correction),\s*(\p{L}+)\b").unwrap()
 });
 static SELF_CORR_EL: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\b(\p{L}+),\s*(?:όχι όχι|διόρθωση),\s*(\p{L}+)\b").unwrap()
+    Regex::new(r"(?i)\b(?!(?:όχι|ναι)\b)(\p{L}+),\s*(?:όχι,?\s+όχι|διόρθωση),\s*(\p{L}+)\b").unwrap()
 });
+/// An apostrophe the engine put after a Latin word inside Greek ("Claud' του",
+/// "skype' όμως"), as if it were a cut Greek word ("απ' όλα"). The dictionary
+/// then fixed the word and left the mark ("Claude' του", 17 dictations from
+/// 2 November to 8 December 2026). A Greek word before the mark keeps it.
+static LATIN_ELISION: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?<=\p{Latin})['’](?=\s+\p{Greek})").unwrap());
 
 pub fn clean(input: &str, o: &DetOptions) -> DetResult {
     let mut applied = Vec::new();
@@ -140,6 +148,11 @@ pub fn clean(input: &str, o: &DetOptions) -> DetResult {
     text = normalize_spacing(&text);
     if text != before {
         applied.push("normalized spacing".into());
+    }
+    let before = text.clone();
+    text = super::replace_all_or_keep(&LATIN_ELISION, &text, "").to_string();
+    if text != before {
+        applied.push("apostrophe after a Latin word".into());
     }
     let before = text.clone();
     text = spoken_slash(&text);
@@ -633,6 +646,13 @@ mod tests {
     fn resolves_self_corrections() {
         let r = clean("we meet on Tuesday, no, Friday at noon", &opts(CleanupIntensity::Normal));
         assert_eq!(r.text, "We meet on Friday at noon.");
+        let r = clean("we meet on Tuesday, no, no, Friday at noon", &opts(CleanupIntensity::Normal));
+        assert_eq!(r.text, "We meet on Friday at noon.");
+        // a no said twice for emphasis is no correction
+        let r = clean("no, no, I really want the blue one", &opts(CleanupIntensity::Normal));
+        assert_eq!(r.text, "No, no, I really want the blue one.");
+        let r = clean("όχι, όχι, όχι, το εννοώ", &opts(CleanupIntensity::Normal));
+        assert_eq!(r.text, "Όχι, όχι, όχι, το εννοώ.");
         let r = clean("θα έρθω την Τρίτη όχι την Παρασκευή", &opts(CleanupIntensity::Normal));
         assert_eq!(r.text, "Θα έρθω την Τρίτη όχι την Παρασκευή.");
     }
@@ -643,6 +663,15 @@ mod tests {
         assert_eq!(r.text, "Basically I mean the OpenClaw server is like fine.");
         let r = clean("basically I mean the OpenClaw server is like fine", &opts(CleanupIntensity::Strong));
         assert_eq!(r.text, "The OpenClaw server is fine.");
+    }
+
+    #[test]
+    fn an_apostrophe_after_a_latin_word_in_greek_goes() {
+        let r = clean("το Claud' του φίλου μου και απ' όλα", &opts(CleanupIntensity::Normal));
+        assert_eq!(r.text, "Το Claud του φίλου μου και απ' όλα.");
+        // English keeps its own apostrophes
+        let r = clean("the users' data and that's it", &opts(CleanupIntensity::Normal));
+        assert_eq!(r.text, "The users' data and that's it.");
     }
 
     /// "ό,τι" is one Greek word written with a comma. The space-after-comma rule

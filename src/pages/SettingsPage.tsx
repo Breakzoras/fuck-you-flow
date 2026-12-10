@@ -79,6 +79,7 @@ export default function SettingsPage({ engine }: { engine: EngineInfo | null }) 
             <Select value={draft.general.skin === "classic" ? "classic" : "carbon"} onChange={(v) => patch((s) => { s.general.skin = v; return s; })} options={[{ value: "carbon", label: t("skin_carbon") }, { value: "classic", label: t("skin_classic") }]} />
           </Field>
           <Toggle label={t("autostart")} checked={draft.general.autostart} onChange={(v) => patch((s) => { s.general.autostart = v; return s; })} />
+          <Toggle label={t("play_sounds")} checked={draft.general.play_sounds} onChange={(v) => patch((s) => { s.general.play_sounds = v; return s; })} />
         </Card>
       )}
 

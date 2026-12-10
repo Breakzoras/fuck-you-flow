@@ -183,6 +183,9 @@ export interface UpdateInfo {
 /// One modifier key event as the keyboard hook saw it (src-tauri/src/hotkey.rs).
 export interface SeenKey { at_ms: number; key: string; down: boolean; injected: boolean }
 
+/** A dictation cut short by a crash; its sound waits on disk (see spool.rs). */
+export type Interrupted = { path: string; seconds: number; at: string };
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   overlayPreview: () => invoke<void>("overlay_preview"),
@@ -197,6 +200,8 @@ export const api = {
   // and lives in Rust, so no extra package is needed here.
   pickAudioFile: () => invoke<string | null>("pick_audio_file"),
   transcribeAudioFile: (path: string) => invoke<{ text: string; missed: number }>("transcribe_audio_file", { path }),
+  interruptedRecordings: () => invoke<Interrupted[]>("interrupted_recordings"),
+  discardInterrupted: (path: string) => invoke<void>("discard_interrupted", { path }),
   cancelAudioFile: () => invoke<void>("cancel_audio_file"),
   microphones: () => invoke<DeviceInfo[]>("list_microphones"),
   micLevel: () => invoke<{ level: number; open: boolean; alive: boolean; device: string | null }>("mic_level"),

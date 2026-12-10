@@ -113,6 +113,12 @@ pub fn names(kind: AppKind) -> Names {
         AppKind::Claude => Names { start: &["Press and hold to record", "Dictate", "Start dictation"], stop: &["Stop dictation", "Stop recording"], cancel: &[] },
         // "Transcribe and send" is never pressed: it would send the message.
         AppKind::ChatGpt => Names { start: &["Dictate", "Start dictation"], stop: &["Stop dictation"], cancel: &["Cancel dictation"] },
+        // Not added yet: Grok Bot ("Grok Bot.exe"). Measured on 1.2.3 on
+        // 10-12-2026: "Start voice input" turns into "Stop dictation" while
+        // it listens ("Start voice chat" is the spoken conversation and must
+        // never be pressed). The press worked, but without a paid plan Grok
+        // drops the voice input with an error after a moment, so routing to
+        // it would lose words. Add it once it can be tested end to end.
     }
 }
 

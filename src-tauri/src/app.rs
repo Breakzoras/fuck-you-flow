@@ -449,6 +449,14 @@ pub fn build(app: &tauri::App) -> anyhow::Result<()> {
     // clipboard owner thread, warm early
     crate::insertion::ensure_started();
 
+    // A dictation cut short by a crash or a forced close left its sound on
+    // disk. It moves aside before the first new dictation can start; the home
+    // page offers to turn it into text.
+    let interrupted = crate::spool::rescue_leftovers();
+    if interrupted > 0 {
+        tracing::warn!("{interrupted} interrupted recording(s) kept for the home page");
+    }
+
     // pipeline
     crate::pipeline::spawn(app.handle().clone(), shared.clone(), rx);
     let _ = tx.send(PipelineMsg::SettingsChanged);

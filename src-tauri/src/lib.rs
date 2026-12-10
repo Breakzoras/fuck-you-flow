@@ -27,6 +27,8 @@ pub mod pipeline;
 pub mod scratch;
 pub mod settings;
 pub mod sharing;
+pub mod sounds;
+pub mod spool;
 pub mod storage;
 
 use tauri::Manager;
@@ -249,6 +251,8 @@ pub fn run() {
             commands::quit_app,
             commands::transcribe_audio_file,
             commands::cancel_audio_file,
+            commands::interrupted_recordings,
+            commands::discard_interrupted,
             commands::audio_file_extensions,
             commands::scratch_last,
             commands::pick_audio_file,

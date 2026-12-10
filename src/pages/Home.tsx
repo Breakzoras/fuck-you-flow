@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { engineExitReason } from "../engineReason";
-import { api, DownloadProgress, EngineInfo, fmtBytes, HistoryEntry, LANGUAGE_CHOICES, languageName, LevelInfo, LightOffer, ModelStatus, PipelineSnapshot, RuntimeStatus, StatsSummary } from "../api";
+import { api, DownloadProgress, EngineInfo, fmtBytes, HistoryEntry, Interrupted, LANGUAGE_CHOICES, languageName, LevelInfo, LightOffer, ModelStatus, PipelineSnapshot, RuntimeStatus, StatsSummary } from "../api";
 import { useApp } from "../hooks";
 import type { Strings } from "../i18n";
 import { Badge, Button, Card, Select } from "../ui";
@@ -29,6 +29,10 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
   // A recording the user already has, turned into text. One at a time: the
   // engine holds a single model, so a second job would only wait behind this.
   const [fileWork, setFileWork] = useState<string | null>(null);
+  // Dictations cut short by a crash or a forced close: their sound was kept
+  // on disk while they were recorded, and waits here to become text.
+  const [interrupted, setInterrupted] = useState<Interrupted[]>([]);
+  const refreshInterrupted = () => { api.interruptedRecordings().then(setInterrupted).catch(() => setInterrupted([])); };
   // The language is asked, once, on the first screen. What the installer read
   // from Windows is only the suggestion: a Greek speaker whose Windows is set
   // to English formats used to start with dictation in English alone.
@@ -50,16 +54,20 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
     }
   };
 
-  const transcribeFile = async () => {
+  const transcribeFile = async (picked?: string) => {
     try {
-      const path = await api.pickAudioFile();
+      const path = picked ?? await api.pickAudioFile();
       if (!path) return;
       setFileWork(t("file_reading"));
       const { text, missed } = await api.transcribeAudioFile(path);
       setFileWork(null);
       toast(`${t("file_done")} · ${text.split(/\s+/).filter(Boolean).length}w`);
       if (missed > 0) toast(t("file_missed", { n: missed }), "err");
+      // The text is in History and on the clipboard: the saved sound of an
+      // interrupted dictation has done its job.
+      if (picked) await api.discardInterrupted(picked).catch(() => {});
       refreshLog();
+      refreshInterrupted();
     } catch (err) {
       setFileWork(null);
       // The backend names the two expected endings with keys; anything else
@@ -82,6 +90,7 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
   useEffect(() => {
     refresh();
     refreshLog();
+    refreshInterrupted();
     const un = listen<DownloadProgress>("lalia://download", (e) => {
       setProgress((p) => ({ ...p, [e.payload.id]: e.payload }));
       if (e.payload.phase === "done" || e.payload.phase === "error") setTimeout(refresh, 300);
@@ -170,6 +179,23 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
                 api.lightModelAccept().then(setSettings).catch(() => toast(t("light_offer_failed"), "err")).finally(() => setLightBusy(false));
               }}>{t("light_offer_yes")}</Button>
               <Button disabled={lightBusy} onClick={() => api.lightModelDecline().then(setSettings).catch(() => {})}>{t("light_offer_no")}</Button>
+            </div>
+          </div>
+        </Card>
+      )}
+      {interrupted.length > 0 && (
+        <Card>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <span>{(() => {
+              const latest = interrupted[0];
+              const m = latest.seconds >= 60 ? `${Math.round(latest.seconds / 60)} min` : `${Math.round(latest.seconds)} s`;
+              return interrupted.length === 1
+                ? t("interrupted_one", { t: fmtTime(latest.at), m })
+                : t("interrupted_many", { n: interrupted.length, t: fmtTime(latest.at), m });
+            })()}</span>
+            <div className="row" style={{ gap: 4 }}>
+              <Button kind="primary" disabled={engine?.status !== "ready" || fileWork !== null} onClick={() => transcribeFile(interrupted[0].path)}>{t("interrupted_to_text")}</Button>
+              <Button disabled={fileWork !== null} onClick={() => api.discardInterrupted(interrupted[0].path).then(() => { toast(t("interrupted_discarded")); refreshInterrupted(); }).catch((e) => toast(String(e), "err"))}>{t("interrupted_discard")}</Button>
             </div>
           </div>
         </Card>
@@ -294,7 +320,7 @@ export default function Home({ engine, snap, goSettings, goMilestones }: { engin
           <Button kind="primary" onClick={() => api.toggle()} disabled={engine?.status !== "ready"}>{t("test_dictation")}</Button>
         )}
         <Button onClick={() => api.pasteLast()}>{t("paste_last")}</Button>
-        <Button onClick={transcribeFile} disabled={engine?.status !== "ready" || fileWork !== null} title={t("transcribe_file_hint")}>
+        <Button onClick={() => transcribeFile()} disabled={engine?.status !== "ready" || fileWork !== null} title={t("transcribe_file_hint")}>
           {t("transcribe_file")}
         </Button>
       </div>

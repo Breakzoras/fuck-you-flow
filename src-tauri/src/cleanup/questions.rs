@@ -118,6 +118,73 @@ const IDIOMS_EL: &[&[&str]] = &[
 /// "Τι να σου πω;" is still a question.
 const SHRUG_OPENERS_EL: &[&[&str]] = &[&["τι", "να", "σου", "πω"], &["τι", "να", "σας", "πω"], &["τι", "να", "πω"]];
 
+/// Orders: imperatives that never sound the same as another form of the verb
+/// (the past of "φτιάχνω" is "έφτιαξε", the order "φτιάξε"). A sentence whose
+/// last part opens with one tells the listener to do something, and a voice
+/// rising at its end asks nothing. The teacher took back such a ";" in every
+/// run of December 2026 (shapes: "δες το και πες μου;", "τι μένει ακόμα,
+/// λέγε;"); 30 such sentences stood in Lu's history on 10 December.
+const ORDERS_EL: &[&str] = &[
+    "δες", "πες", "κάνε", "κάν'", "φτιάξε", "φτιάξ'", "στείλε", "στείλ'", "γράψε", "γράψ'", "δώσε", "δώσ'", "βάλε", "βάλ'", "πάρε",
+    "πάρ'", "φέρε", "φέρ'", "κλείσε", "κλείσ'", "σβήσε", "σβήσ'", "ψάξε", "ψάξ'", "δείξε", "δείξ'", "πέσ'", "τρέξε", "βρες", "μπες",
+    "βγες", "έλα", "ελάτε", "άκου", "ακούστε", "κοίτα", "λέγε", "βοήθα", "θυμήσου", "πάτα", "φύγε", "κάτσε", "μείνε", "ξεκίνα",
+    "σταμάτα", "ρώτα", "απάντα", "προχώρα", "γύρνα", "σκέψου", "κάντε", "δείτε", "πείτε", "στείλτε", "φτιάξτε", "γράψτε", "βάλτε",
+    "δώστε", "πάρτε", "κοιτάξτε", "κάντο", "βάλτο", "δώστο", "στείλτο", "φτιάξτο", "πάρτο", "φέρτο",
+];
+/// Orders that are also the past or the imperfect of the same verb ("άνοιξε"
+/// is "open" and "it opened"). They count only when they stand alone after a
+/// comma ("..., συνέχισε;").
+const ORDERS_ALONE_EL: &[&str] = &[
+    "συνέχισε", "άνοιξε", "ανέβασε", "διάβασε", "άλλαξε", "πρόσθεσε", "έλεγξε", "κοίταξε", "δοκίμασε", "εξήγησε", "διόρθωσε",
+    "περίμενε", "πήγαινε", "τσέκαρε",
+];
+/// Object pronouns that follow a verb only when it is an order ("άνοιξέ μου").
+const AFTER_ORDER_EL: &[&str] = &["μου", "σου", "μας", "σας", "το", "τα", "τον", "την", "τη", "τους", "τις"];
+
+/// True when `part` (a sentence, or the part of one after its last comma)
+/// opens with an order, after at most two openers ("Λοιπόν, έλα να ...").
+fn opens_with_order(part: &str) -> bool {
+    let all = words(part);
+    let mut skip = 0;
+    while skip < 2 && skip + 1 < all.len() && OPENERS_EL.contains(&all[skip].as_str()) {
+        skip += 1;
+    }
+    let w = &all[skip..];
+    let Some(first) = w.first() else { return false };
+    if ORDERS_EL.contains(&first.as_str()) {
+        return true;
+    }
+    if w.len() == 1 && ORDERS_ALONE_EL.contains(&first.as_str()) {
+        return true;
+    }
+    // A verb with a second accent carries the pronoun after it: "άνοιξέ μου",
+    // "διάβασέ το". Greek puts the pronoun after the verb only in an order.
+    let accents = first.chars().filter(|c| "άέήίόύώΐΰ".contains(*c)).count();
+    accents >= 2 && w.get(1).is_some_and(|next| AFTER_ORDER_EL.contains(&next.as_str()))
+}
+
+/// A Greek sentence closed with ";" whose last part is an order. Returns the
+/// sentence as it should read: with a full stop, or, when the words before the
+/// order make a question of their own ("Τι άλλο έχουμε, πες;"), with the
+/// question mark moved to them ("Τι άλλο έχουμε; πες."; capitals come later).
+fn order_not_question(sentence: &str) -> Option<String> {
+    let body = sentence.trim_end_matches(|c: char| matches!(c, ';' | '?'));
+    match body.rfind(',') {
+        Some(at) => {
+            let (head, tail) = (&body[..at], &body[at + 1..]);
+            if !opens_with_order(tail) {
+                return None;
+            }
+            if is_question_so_far(head) && !opens_with_order(head) {
+                Some(format!("{}; {}.", head.trim_end(), tail.trim()))
+            } else {
+                Some(format!("{body}."))
+            }
+        }
+        None => opens_with_order(body).then(|| format!("{body}.")),
+    }
+}
+
 // ---------- English ----------
 
 const WH_EN: &[&str] = &["who", "whom", "whose", "what", "which", "when", "where", "why", "how"];
@@ -727,6 +794,12 @@ fn question_form(sentence: &str) -> String {
             let body = trimmed.trim_end_matches(|c: char| matches!(c, ';' | '?'));
             return format!("{body}.{trailing_ws}");
         }
+        // 10 December 2026: an order is no question, whatever the voice did.
+        if trimmed.ends_with(';') && looks_greek(trimmed) {
+            if let Some(fixed) = order_not_question(trimmed) {
+                return format!("{fixed}{trailing_ws}");
+            }
+        }
         return sentence.to_string();
     }
     let greek = looks_greek(trimmed);
@@ -748,6 +821,31 @@ fn question_form(sentence: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_order_keeps_no_question_mark() {
+        // invented sentences of the shapes the teacher found
+        assert_eq!(mark_questions("Άνοιξέ μου το αρχείο;"), "Άνοιξέ μου το αρχείο.");
+        assert_eq!(mark_questions("δες το και πες μου;"), "δες το και πες μου.");
+        assert_eq!(mark_questions("Ξεκινάμε αύριο, λέγε;"), "Ξεκινάμε αύριο, λέγε.");
+        assert_eq!(mark_questions("Λοιπόν, έλα να δούμε τη σελίδα;"), "Λοιπόν, έλα να δούμε τη σελίδα.");
+        assert_eq!(mark_questions("Τα κοίταξα όλα, συνέχισε;"), "Τα κοίταξα όλα, συνέχισε.");
+        assert_eq!(mark_questions("Φτιάξ' το εσύ, δείξ' το μου;"), "Φτιάξ' το εσύ, δείξ' το μου.");
+        // the question in front of the order keeps its mark
+        assert_eq!(mark_questions("Τι άλλο μένει, πες;"), "Τι άλλο μένει; πες.");
+        assert_eq!(mark_questions("Πού είναι τα κουτιά, δείξ' τα μου;"), "Πού είναι τα κουτιά; δείξ' τα μου.");
+    }
+
+    #[test]
+    fn a_question_after_an_order_or_a_lookalike_verb_keeps_its_mark() {
+        assert_eq!(mark_questions("Πες μου, θα έρθεις αύριο;"), "Πες μου, θα έρθεις αύριο;");
+        // the past of the same verb: it opened
+        assert_eq!(mark_questions("Άνοιξε το παράθυρο το πρωί;"), "Άνοιξε το παράθυρο το πρωί;");
+        assert_eq!(mark_questions("Μου το στέλνεις;"), "Μου το στέλνεις;");
+        assert_eq!(mark_questions("Τι κάνεις εκεί;"), "Τι κάνεις εκεί;");
+        // English keeps its own marks
+        assert_eq!(mark_questions("Can you send it?"), "Can you send it?");
+    }
 
     fn q(s: &str) -> String {
         mark_questions(s)

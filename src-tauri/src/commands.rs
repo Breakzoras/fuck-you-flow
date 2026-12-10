@@ -1649,6 +1649,20 @@ pub async fn transcribe_audio_file(app: tauri::AppHandle, state: State<'_, Arc<A
     Ok(FileText { text, missed })
 }
 
+/// Recordings of dictations that were cut short by a crash or a forced close,
+/// newest first (see `spool`).
+#[tauri::command]
+pub fn interrupted_recordings() -> Vec<crate::spool::Interrupted> {
+    crate::spool::list()
+}
+
+/// Throws one interrupted recording away: the user said no, or its text is
+/// already in History.
+#[tauri::command]
+pub fn discard_interrupted(path: String) -> R<()> {
+    crate::spool::discard(&path)
+}
+
 /// What the notepad window should hold right now, for a webview that has just
 /// come up and missed the event.
 #[tauri::command]
