@@ -338,6 +338,10 @@ pub struct InsertionSettings {
     /// phrase is only read at the very end of what was said.
     #[serde(default = "yes")]
     pub voice_enter: bool,
+    /// "Νέο μήνυμα" said apart from the sentence splits the dictation into
+    /// messages sent one by one, with Enter between them (0.9.25).
+    #[serde(default = "yes")]
+    pub voice_new_message: bool,
 }
 
 fn yes() -> bool {
@@ -355,6 +359,7 @@ impl Default for InsertionSettings {
             trailing_space: true,
             notepad_when_lost: true,
             voice_enter: true,
+            voice_new_message: true,
         }
     }
 }

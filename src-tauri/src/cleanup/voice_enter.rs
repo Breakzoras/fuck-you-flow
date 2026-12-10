@@ -114,9 +114,152 @@ pub fn strip_enter_command(text: &str) -> (String, bool) {
     (text.to_string(), false)
 }
 
+/// The phrases that end one chat message and start the next (0.9.25),
+/// written as `fold` leaves them. None of the developer's 5,384 dictations
+/// held either (10 December 2026).
+const BREAKS: &[&str] = &["νεο μηνυμα", "new message"];
+
+/// Where `phrase` stands at `at` in the folded text, words apart by any run of
+/// spaces: the end of the match.
+fn match_at(folded: &[char], at: usize, phrase: &str) -> Option<usize> {
+    let mut i = at;
+    for (n, word) in phrase.split(' ').enumerate() {
+        if n > 0 {
+            let s = i;
+            while i < folded.len() && folded[i].is_whitespace() {
+                i += 1;
+            }
+            if i == s {
+                return None;
+            }
+        }
+        for w in word.chars() {
+            if folded.get(i) != Some(&w) {
+                return None;
+            }
+            i += 1;
+        }
+    }
+    Some(i)
+}
+
+/// Splits a dictation where "νέο μήνυμα" or "new message" was said, so each
+/// part goes as a message of its own. The phrase counts only where it stands
+/// apart from the sentence: after the start, a punctuation mark or "και", and
+/// before the end, a punctuation mark or a capital. "Σου έστειλα νέο μήνυμα
+/// χθες" stays one message. Returns the messages and whether the phrase also
+/// closed the dictation, which asks for an Enter after the last one. Text
+/// without the phrase comes back as one message.
+pub fn split_messages(text: &str) -> (Vec<String>, bool) {
+    let chars: Vec<char> = text.chars().collect();
+    let folded: Vec<char> = chars.iter().map(|&c| fold(c)).collect();
+    let punct = |c: char| ".,;:!?…-–".contains(c);
+    let mut cuts: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let found = BREAKS.iter().find_map(|p| match_at(&folded, i, p));
+        let Some(end) = found.filter(|_| i == 0 || !is_word_char(chars[i - 1])) else {
+            i += 1;
+            continue;
+        };
+        if end < chars.len() && is_word_char(chars[end]) {
+            i += 1;
+            continue;
+        }
+        // Before: the start, a mark, or a joining "και"/"and" after one.
+        let before: String = chars[..i].iter().collect();
+        let b = before.trim_end();
+        let last: String = b.chars().rev().take_while(|c| !c.is_whitespace()).collect::<Vec<_>>().into_iter().rev().collect();
+        let last_folded: String = last.chars().map(fold).collect();
+        let apart_before = b.is_empty() || b.ends_with(punct) || JOINERS.contains(&last_folded.as_str());
+        // After: the end, a mark, or a capital that starts the next message.
+        let next = chars[end..].iter().find(|c| !c.is_whitespace());
+        let apart_after = next.is_none_or(|&c| punct(c) || c.is_uppercase());
+        if apart_before && apart_after {
+            cuts.push((i, end));
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    if cuts.is_empty() {
+        return (vec![text.to_string()], false);
+    }
+    let tidy_end = |s: &str| -> String {
+        let mut t = s.trim_end().to_string();
+        let last: String = t.chars().rev().take_while(|c| !c.is_whitespace()).collect::<Vec<_>>().into_iter().rev().collect();
+        let last_folded: String = last.chars().map(fold).collect();
+        if JOINERS.contains(&last_folded.as_str()) {
+            t = t[..t.len() - last.len()].to_string();
+        }
+        loop {
+            let u = t.trim_end().trim_end_matches([',', ':', ';', '-', '–']).trim_end().to_string();
+            if u == t {
+                break t;
+            }
+            t = u;
+        }
+    };
+    let tidy_start = |s: &str| -> String {
+        let t = s.trim_start_matches(|c: char| c.is_whitespace() || punct(c));
+        let mut it = t.chars();
+        match it.next() {
+            Some(f) => f.to_uppercase().collect::<String>() + it.as_str(),
+            None => String::new(),
+        }
+    };
+    let mut out = Vec::new();
+    let mut from = 0;
+    for &(s, e) in &cuts {
+        let piece: String = chars[from..s].iter().collect();
+        let piece = tidy_end(&tidy_start(&piece));
+        if !piece.is_empty() {
+            out.push(piece);
+        }
+        from = e;
+    }
+    let tail: String = chars[from..].iter().collect();
+    let tail = tidy_start(&tail);
+    let closes = tail.trim_matches(|c: char| c.is_whitespace() || punct(c)).is_empty();
+    if !closes {
+        out.push(tail.trim_end().to_string());
+    }
+    (out, closes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_message_splits_where_it_stands_apart() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(split_messages("Καλημέρα. Νέο μήνυμα. Έρχομαι στις πέντε."), (v(&["Καλημέρα.", "Έρχομαι στις πέντε."]), false));
+        assert_eq!(split_messages("Καλημέρα, νέο μήνυμα, έρχομαι στις πέντε."), (v(&["Καλημέρα", "Έρχομαι στις πέντε."]), false));
+        assert_eq!(split_messages("Ναι, και νέο μήνυμα: τα λέμε."), (v(&["Ναι", "Τα λέμε."]), false));
+        assert_eq!(split_messages("Hi there. New message. See you at five."), (v(&["Hi there.", "See you at five."]), false));
+        assert_eq!(split_messages("Ένα. Νέο μήνυμα. Δύο. Νέο μήνυμα. Τρία."), (v(&["Ένα.", "Δύο.", "Τρία."]), false));
+        // At the end it also sends the last one.
+        assert_eq!(split_messages("Καλημέρα, νέο μήνυμα."), (v(&["Καλημέρα"]), true));
+        // At the start it only goes away.
+        assert_eq!(split_messages("Νέο μήνυμα. Έρχομαι."), (v(&["Έρχομαι."]), false));
+        assert_eq!(split_messages("Νέο μήνυμα."), (Vec::<String>::new(), true));
+    }
+
+    #[test]
+    fn new_message_inside_a_sentence_is_ordinary_text() {
+        let keep = [
+            "Σου έστειλα νέο μήνυμα χθες.",
+            "Έχεις νέο μήνυμα στο Viber;",
+            "Γράψε ένα νέο μήνυμα για τον Γιώργο.",
+            "I got a new message from her.",
+            "Το νέο μηνυματάκι ήρθε.",
+            "",
+        ];
+        for t in keep {
+            assert_eq!(split_messages(t), (vec![t.to_string()], false), "{t}");
+        }
+    }
 
     #[test]
     fn the_phrase_at_the_end_is_taken_off() {

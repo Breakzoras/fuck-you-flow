@@ -278,6 +278,9 @@ const LANGUAGE_MISMATCH_IDLE_MS: u64 = 30_000;
 /// September 2026) and then still has to draw the words; an Enter before that
 /// can send the message without them.
 const VOICE_ENTER_DELAY_MS: u64 = 150;
+/// The wait after the Enter of one message before the next is pasted: the
+/// chat box has to send and empty itself first.
+const NEXT_MESSAGE_DELAY_MS: u64 = 350;
 
 /// When the silence warning would appear, a recording whose every sample so far
 /// stayed under this peak moves to another real microphone instead, when there
@@ -1874,6 +1877,20 @@ async fn process(
     // Never send a message with a hole in it: a lost part or a piece the engine
     // failed on keeps the Enter back, so the user can fill it in first.
     let whole = carried.lost.is_none() && carried.missed == 0 && missed == 0;
+    // "Νέο μήνυμα": one message per part, Enter between them. Not with a hole
+    // in the dictation, for the same reason as the Enter itself.
+    let mut messages: Vec<String> = Vec::new();
+    if settings.insertion.voice_new_message && !earlier && whole {
+        let (parts, closes) = crate::cleanup::voice_enter::split_messages(&final_text);
+        if parts.len() != 1 || closes || parts[0] != final_text {
+            tracing::info!("voice new message: {} message(s){}", parts.len(), if closes { ", and Enter after the last" } else { "" });
+            send_enter |= closes;
+            final_text = parts.join("\n");
+            if parts.len() > 1 {
+                messages = parts;
+            }
+        }
+    }
     if send_enter && final_text.trim().is_empty() && !whole {
         tracing::info!("voice enter alone held back: part of the dictation was lost");
         if carried.lost.is_none() {
@@ -1908,6 +1925,9 @@ async fn process(
     let spaced = earlier || (!send_enter && settings.insertion.trailing_space && ctx.category != AppCategory::Code && ctx.category != AppCategory::Terminal);
     if spaced && !final_text.ends_with('\n') && !final_text.ends_with(' ') {
         final_text.push(' ');
+        if let Some(last) = messages.last_mut() {
+            last.push(' ');
+        }
     }
 
     // 6. Insert.
@@ -1939,20 +1959,39 @@ async fn process(
         let opts = InsertOptions { restore_clipboard: settings.insertion.restore_clipboard, settle_ms: settings.insertion.paste_settle_ms, shift_paste: ctx.shift_paste };
         let target = ctx.target.clone();
         let text = final_text.clone();
+        let messages = messages.clone();
         let report = tokio::task::spawn_blocking(move || {
             // focus back to the target if it drifted
             if insertion::foreground_hwnd() != target.hwnd && !insertion::restore_focus(&target) {
                 return (insertion::copy_only(&text), true);
             }
-            let r = match method {
-                InsertionMethod::CopyOnly => insertion::copy_only(&text),
-                InsertionMethod::Type => insertion::type_text(&text),
-                InsertionMethod::Paste => insertion::paste(&text, &opts),
-                InsertionMethod::Auto => {
-                    insertion::paste(&text, &opts)
-                }
+            let put = |t: &str| match method {
+                InsertionMethod::CopyOnly => insertion::copy_only(t),
+                InsertionMethod::Type => insertion::type_text(t),
+                InsertionMethod::Paste => insertion::paste(t, &opts),
+                InsertionMethod::Auto => insertion::paste(t, &opts),
             };
-            (r, false)
+            if messages.len() > 1 && !matches!(method, InsertionMethod::CopyOnly) {
+                // One message after the other, Enter between them. A message
+                // that did not go in stops the rest from being sent: they go
+                // to the clipboard together, so nothing is lost.
+                for (i, m) in messages.iter().enumerate() {
+                    let r = put(m);
+                    if i + 1 == messages.len() {
+                        return (r, false);
+                    }
+                    let went_in = matches!(r.outcome, InsertOutcome::Pasted | InsertOutcome::PastedNoRestore | InsertOutcome::Typed | InsertOutcome::PasteUnconfirmed);
+                    if !went_in || insertion::foreground_hwnd() != target.hwnd {
+                        tracing::warn!("voice new message: message {} of {} did not go in; the rest goes to the clipboard", i + 1, messages.len());
+                        return (insertion::copy_only(&messages[i..].join("\n")), true);
+                    }
+                    std::thread::sleep(Duration::from_millis(VOICE_ENTER_DELAY_MS));
+                    insertion::press_enter();
+                    // The chat box sends and empties itself before the next.
+                    std::thread::sleep(Duration::from_millis(NEXT_MESSAGE_DELAY_MS));
+                }
+            }
+            (put(&text), false)
         })
         .await
         .unwrap_or((insertion::InsertReport { outcome: InsertOutcome::Failed, method: "paste".into(), message: Some("insertion task crashed".into()), elapsed_ms: 0 }, false));
