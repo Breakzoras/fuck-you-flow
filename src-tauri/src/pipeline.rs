@@ -944,7 +944,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
     }
     shared.audio.start_recording();
     crate::sounds::play_start(settings.general.play_sounds);
-    crate::media::begin(settings.audio.pause_media);
+    crate::media::begin(settings.audio.duck_media);
     CAPTURE_ESCAPE.store(true, std::sync::atomic::Ordering::Relaxed);
 
     // 3. Engine warm? Recording proceeds anyway; the wait happens at release.

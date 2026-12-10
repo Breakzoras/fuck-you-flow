@@ -191,9 +191,9 @@ pub struct AudioSettings {
     /// held key stops here instead, because twenty minutes of holding is a
     /// stuck key far more often than a speech.
     pub max_recording_seconds: u64,
-    /// Pause the music or video that plays while the user speaks, and play it
-    /// again after (`media`, 0.9.25).
-    pub pause_media: bool,
+    /// Turn the music or video that plays down to 15% of its volume while the
+    /// user speaks, and fade it back up after (`media`, 0.9.25).
+    pub duck_media: bool,
     /// When the chosen microphone sends only silence, move this recording to
     /// another real one (0.9.25). The choice in the settings stays as it was.
     pub switch_dead_mic: bool,
@@ -232,7 +232,7 @@ impl Default for AudioSettings {
             preroll_ms: 350,
             min_speech_ms: 200,
             max_recording_seconds: DEFAULT_PART_SECONDS,
-            pause_media: true,
+            duck_media: true,
             switch_dead_mic: true,
             warn_poor_audio: true,
         }
