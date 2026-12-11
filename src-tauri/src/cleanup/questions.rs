@@ -355,7 +355,22 @@ fn greek_sentence_question(sentence: &str, ends_with_bang: bool) -> bool {
     if let Some(rest) = after_know_what(sentence) {
         return greek_sentence_question(rest, ends_with_bang);
     }
-    greek_question(&words(sentence), ends_with_bang) && !reported_by_its_end(sentence)
+    greek_question(&words(sentence), ends_with_bang) && !reported_by_its_end(sentence) && !announces_what_follows(sentence)
+}
+
+/// G22 (11 December 2026): true when `sentence` ends on "το εξής", "τα εξής"
+/// or "ως εξής" ("Λοιπόν, τι κατάλαβα, κατάλαβα τα εξής."). Such a sentence
+/// announces what comes next, and a question word near its start asks nothing.
+/// "στο εξής" ("from now on") is left out: "Τι θα κάνουμε από εδώ και στο
+/// εξής;" asks. A second-person verb anywhere keeps the question ("Τι γνώμη
+/// έχεις για το εξής;"); object pronouns such as σας do not count as one.
+fn announces_what_follows(sentence: &str) -> bool {
+    let w = words(sentence);
+    let n = w.len();
+    if n < 3 || w[n - 1] != "εξής" || !matches!(w[n - 2].as_str(), "το" | "τα" | "ως") {
+        return false;
+    }
+    !w.iter().any(|t| !OBJECT_PRONOUNS_EL.contains(&t.as_str()) && second_person(t))
 }
 
 /// The rest of `sentence` after a "Ξέρεις τι," that opens it ("Ξέρεις τι, μια
@@ -834,6 +849,30 @@ mod tests {
         // the question in front of the order keeps its mark
         assert_eq!(mark_questions("Τι άλλο μένει, πες;"), "Τι άλλο μένει; πες.");
         assert_eq!(mark_questions("Πού είναι τα κουτιά, δείξ' τα μου;"), "Πού είναι τα κουτιά; δείξ' τα μου.");
+    }
+
+    /// G22: invented sentences of the shape found on 11 December 2026.
+    #[test]
+    fn a_sentence_that_announces_what_follows_keeps_its_full_stop() {
+        for s in [
+            "Λοιπόν, τι κατάλαβα από τη συνάντηση, κατάλαβα τα εξής.",
+            "Και τι εννοώ με όλο αυτό, εννοώ το εξής.",
+            "Τι έγινε στη συνάντηση, έγινε ως εξής.",
+            "Και τι θέλω να σας πω σήμερα, θέλω να σας πω το εξής.",
+        ] {
+            assert_eq!(q(s), s, "{s}");
+        }
+    }
+
+    #[test]
+    fn a_real_question_near_the_following_keeps_its_mark() {
+        assert_eq!(q("Τι ώρα φεύγουμε αύριο."), "Τι ώρα φεύγουμε αύριο;");
+        assert_eq!(q("Μπορείς να μου πεις τι έγινε."), "Μπορείς να μου πεις τι έγινε;");
+        // "στο εξής" means "from now on"
+        assert_eq!(q("Τι θα κάνουμε από εδώ και στο εξής."), "Τι θα κάνουμε από εδώ και στο εξής;");
+        // a second-person verb asks the listener about what follows
+        assert_eq!(q("Τι γνώμη έχεις για το εξής."), "Τι γνώμη έχεις για το εξής;");
+        assert_eq!(q("Τι σκέφτεσαι για το εξής."), "Τι σκέφτεσαι για το εξής;");
     }
 
     #[test]
