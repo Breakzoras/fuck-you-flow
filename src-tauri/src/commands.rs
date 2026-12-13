@@ -397,10 +397,81 @@ pub fn has_cloud_api_key() -> bool {
 // worked the whole dashboard stopped repainting.
 #[tauri::command(async)]
 pub fn list_history(state: State<'_, Arc<AppState>>, search: Option<String>, limit: Option<u32>, offset: Option<u32>) -> R<Vec<HistoryEntry>> {
-    state.shared.db.list_history(search.as_deref(), limit.unwrap_or(200), offset.unwrap_or(0)).map_err(|err| {
+    let mut rows = state.shared.db.list_history(search.as_deref(), limit.unwrap_or(200), offset.unwrap_or(0)).map_err(|err| {
         tracing::error!("list_history failed: {err}");
         e(err)
-    })
+    })?;
+    // Checked here, after the database lock is let go, so a page of rows
+    // never holds up a dictation that is being saved.
+    for h in &mut rows {
+        h.audio_kept = h.audio_path.as_deref().is_some_and(|p| std::path::Path::new(p).is_file());
+    }
+    Ok(rows)
+}
+
+/// Largest recording the History page plays itself. A kept dictation is at
+/// most 20 minutes, about 38 MB. Older rows can point at a sound file the user
+/// transcribed, of any size; playing holds the sound in memory about three
+/// times over, so anything larger is opened from its folder instead.
+pub const PLAYABLE_MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The recording of one history row, if it can still be played.
+///
+/// The path is always the one the database holds for that row: the page sends
+/// an id and never a path, so it can only ever reach files the app itself
+/// listed. The errors are keys the page translates.
+pub fn recording_of(audio_path: Option<&str>) -> Result<std::path::PathBuf, &'static str> {
+    let path = audio_path.map(std::path::PathBuf::from).ok_or("recording_gone")?;
+    if !path.is_file() {
+        return Err("recording_gone");
+    }
+    Ok(path)
+}
+
+/// The sound of one dictation, sent to the History page as raw bytes so it can
+/// play it in place.
+#[tauri::command(async)]
+pub fn history_audio(state: State<'_, Arc<AppState>>, id: String) -> R<tauri::ipc::Response> {
+    let h = state.shared.db.get_history(&id).map_err(e)?.ok_or("recording_gone")?;
+    let path = recording_of(h.audio_path.as_deref())?;
+    if std::fs::metadata(&path).map_err(e)?.len() > PLAYABLE_MAX_BYTES {
+        return Err("recording_too_big".into());
+    }
+    let bytes = std::fs::read(&path).map_err(e)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[cfg(test)]
+mod recording_tests {
+    use super::recording_of;
+
+    #[test]
+    fn only_a_recording_still_on_disk_can_be_played_or_shown() {
+        let dir = std::env::temp_dir().join(format!("fyf-recording-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let kept = dir.join("kept.wav");
+        std::fs::write(&kept, b"RIFF").unwrap();
+        let kept_str = kept.to_string_lossy().into_owned();
+
+        assert_eq!(recording_of(Some(&kept_str)), Ok(kept.clone()));
+        // A row that never had a recording, one whose file was cleaned away,
+        // and one pointing at a folder all say the recording is gone.
+        assert_eq!(recording_of(None), Err("recording_gone"));
+        assert_eq!(recording_of(Some(&dir.join("gone.wav").to_string_lossy())), Err("recording_gone"));
+        assert_eq!(recording_of(Some(&dir.to_string_lossy())), Err("recording_gone"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Opens the folder that holds one dictation's recording, with the file
+/// selected, so it can be copied or sent anywhere. Off the window thread: it
+/// waits for the database and for Explorer, and the window must keep painting.
+#[tauri::command(async)]
+pub fn reveal_history_audio(state: State<'_, Arc<AppState>>, id: String) -> R<()> {
+    let h = state.shared.db.get_history(&id).map_err(e)?.ok_or("recording_gone")?;
+    let path = recording_of(h.audio_path.as_deref())?;
+    tauri_plugin_opener::reveal_item_in_dir(&path).map_err(e)
 }
 
 #[tauri::command]
@@ -1637,6 +1708,7 @@ pub async fn transcribe_audio_file(app: tauri::AppHandle, state: State<'_, Arc<A
             retried: false,
             undone: false,
             edited_text: None,
+            audio_kept: false,
         };
         if let Err(err) = state.shared.db.insert_history(&entry) {
             tracing::error!("history insert failed for {name}: {err}");

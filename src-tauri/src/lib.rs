@@ -197,6 +197,8 @@ pub fn run() {
             commands::set_cloud_api_key,
             commands::has_cloud_api_key,
             commands::list_history,
+            commands::history_audio,
+            commands::reveal_history_audio,
             commands::delete_history,
             commands::delete_all_history,
             commands::reclean_history,

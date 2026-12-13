@@ -2229,6 +2229,7 @@ async fn process(
             retried: is_retry,
             undone: false,
             edited_text: None,
+            audio_kept: false,
         });
     {
         // Off the pipeline task. The database is opened with journal_mode=DELETE

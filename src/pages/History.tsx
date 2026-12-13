@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, dayKey, emptyRule, fmtDate, HistoryEntry, Suggestion } from "../api";
 import { editBoxHeight } from "../editBoxHeight";
+import { recordingErrorKey, recordingType } from "../recording";
 import { useApp } from "../hooks";
 import { Button, Card } from "../ui";
 
@@ -40,8 +41,77 @@ export default function History() {
   // Dictionary suggestions produced by the edit the user just saved.
   const [pending, setPending] = useState<Suggestion[]>([]);
 
-  const load = () => api.history(q || undefined).then(setItems).catch((e) => toast(String(e), "err"));
+  // The search as it is now: a reload that was started earlier (after a
+  // recording turned out to be gone, say) still lists what the box says.
+  const query = useRef(q);
+  query.current = q;
+  const load = () => api.history(query.current || undefined).then(setItems).catch((e) => toast(String(e), "err"));
+
+  // One player for the whole page: starting a recording stops the one before,
+  // and leaving the page stops it. `ticket` drops a recording that arrives
+  // after the user already pressed Stop or picked another one.
+  const player = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
+  const ticket = useRef(0);
+  const [playing, setPlaying] = useState<string | null>(null);
+
+  const stopAudio = () => {
+    ticket.current += 1;
+    const p = player.current;
+    player.current = null;
+    if (p) {
+      p.audio.pause();
+      // Lets go of the sound at once instead of whenever the page tidies up.
+      p.audio.removeAttribute("src");
+      p.audio.load();
+      URL.revokeObjectURL(p.url);
+    }
+    setPlaying(null);
+  };
+  useEffect(() => stopAudio, []);
+
+  const recordingGone = () => { toast(t("recording_gone"), "err"); load(); };
+
+  const playAudio = async (h: HistoryEntry) => {
+    if (playing === h.id) { stopAudio(); return; }
+    stopAudio();
+    const mine = ticket.current;
+    setPlaying(h.id);
+    try {
+      const bytes = await api.historyAudio(h.id);
+      if (mine !== ticket.current) return;
+      const url = URL.createObjectURL(new Blob([bytes], { type: recordingType(h.audio_path) }));
+      const audio = new Audio(url);
+      player.current = { audio, url };
+      audio.addEventListener("ended", () => { if (player.current?.audio === audio) stopAudio(); });
+      // A sound the player cannot read fails here or in play() below.
+      // Whichever comes first stops the player, and the other one then finds
+      // the player gone (or the ticket moved on) and says nothing.
+      audio.addEventListener("error", () => {
+        if (player.current?.audio !== audio) return;
+        stopAudio();
+        toast(t("recording_failed"), "err");
+      });
+      await audio.play();
+    } catch (err) {
+      if (mine !== ticket.current) return;
+      stopAudio();
+      const key = recordingErrorKey(err);
+      if (key === "recording_gone") recordingGone();
+      else toast(t(key), "err");
+    }
+  };
+
+  const showAudio = (h: HistoryEntry) => api.revealHistoryAudio(h.id).catch((err) => {
+    if (recordingErrorKey(err) === "recording_gone") recordingGone();
+    else toast(t("recording_show_failed", { e: String(err) }), "err");
+  });
+
   useEffect(() => { load(); }, [q]);
+  // A search can take the playing row off the list, and its Stop button with
+  // it: the sound stops too.
+  useEffect(() => {
+    if (playing && !items.some((h) => h.id === playing)) stopAudio();
+  }, [items]);
   useEffect(() => {
     const un = listen("lalia://history-changed", () => load());
     return () => { un.then((f) => f()); };
@@ -90,7 +160,7 @@ export default function History() {
       <h1>{t("nav_history")}</h1>
       <div className="row" style={{ marginBottom: 14 }}>
         <input type="search" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 420 }} />
-        <Button kind="danger" onClick={async () => { if (confirm(t("confirm_delete_history"))) { await api.deleteAllHistory(); load(); } }}>{t("delete_all")}</Button>
+        <Button kind="danger" onClick={async () => { if (confirm(t("confirm_delete_history"))) { stopAudio(); await api.deleteAllHistory(); load(); } }}>{t("delete_all")}</Button>
       </div>
       {pending.length > 0 && (
         <Card title={t("add_to_dictionary")}>
@@ -150,11 +220,17 @@ export default function History() {
               <div className="history-actions">
                 <Button onClick={() => copy(h.edited_text || h.final_text)}>{t("copy")}</Button>
                 <Button onClick={() => api.pasteHistory(h.id)}>{t("paste")}</Button>
+                {h.audio_kept && (
+                  <>
+                    <Button kind={playing === h.id ? "primary" : "default"} onClick={() => playAudio(h)} title={playing === h.id ? t("history_stop_hint") : t("history_play_hint")}>{playing === h.id ? t("history_stop") : t("history_play")}</Button>
+                    <Button onClick={() => showAudio(h)} title={t("history_show_file_hint")}>{t("history_show_file")}</Button>
+                  </>
+                )}
                 <Button onClick={() => setShowRaw((s) => ({ ...s, [h.id]: !s[h.id] }))}>{t("raw")}</Button>
                 <Button onClick={async () => { await api.recleanHistory(h.id); load(); }}>{t("reclean")}</Button>
                 <Button onClick={() => onSelectWrong(h)}>{t("add_correction")}</Button>
                 <Button onClick={() => setEditing({ id: h.id, text: h.edited_text ?? h.final_text })} title={t("edit_and_learn")}>{t("edit_and_learn")}</Button>
-                <Button kind="danger" onClick={async () => { await api.deleteHistory(h.id); load(); }}>{t("delete")}</Button>
+                <Button kind="danger" onClick={async () => { if (playing === h.id) stopAudio(); await api.deleteHistory(h.id); load(); }}>{t("delete")}</Button>
               </div>
             </div>
           ))}

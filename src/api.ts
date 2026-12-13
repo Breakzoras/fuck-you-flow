@@ -71,6 +71,8 @@ export interface HistoryEntry {
   cleanup_mode: string; rules_applied: string[]; audio_ms: number; latency_ms: number; inference_ms: number;
   word_count: number; engine: string | null; model: string | null; insertion_method: string | null; status: string;
   audio_path: string | null; context_used: boolean; retried: boolean; undone: boolean; edited_text: string | null;
+  /** The recording is still on disk, so it can be played and shown. */
+  audio_kept: boolean;
 }
 
 export interface DictionaryRule {
@@ -222,6 +224,9 @@ export const api = {
   setCloudKey: (key: string) => invoke<void>("set_cloud_api_key", { key }),
   hasCloudKey: () => invoke<boolean>("has_cloud_api_key"),
   history: (search?: string, limit = 200, offset = 0) => invoke<HistoryEntry[]>("list_history", { search, limit, offset }),
+  /** The recording of one dictation as raw bytes, to play on the History page. */
+  historyAudio: (id: string) => invoke<ArrayBuffer>("history_audio", { id }),
+  revealHistoryAudio: (id: string) => invoke<void>("reveal_history_audio", { id }),
   deleteHistory: (id: string) => invoke<void>("delete_history", { id }),
   deleteAllHistory: () => invoke<void>("delete_all_history"),
   recleanHistory: (id: string) => invoke<HistoryEntry>("reclean_history", { id }),

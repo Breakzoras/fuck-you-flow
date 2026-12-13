@@ -181,6 +181,12 @@ pub struct HistoryEntry {
     pub retried: bool,
     pub undone: bool,
     pub edited_text: Option<String>,
+    /// Whether the recording at `audio_path` is still on disk. Not stored:
+    /// `list_history` fills it in, so the History page shows Play and
+    /// Show in folder only where there is something to play. Kept recordings
+    /// go after 30 days while their rows stay.
+    #[serde(default)]
+    pub audio_kept: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -463,6 +469,7 @@ impl Db {
             retried: r.get::<_, i64>("retried")? != 0,
             undone: r.get::<_, i64>("undone")? != 0,
             edited_text: r.get("edited_text")?,
+            audio_kept: false,
         })
     }
 
@@ -1220,6 +1227,7 @@ mod tests {
             retried: false,
             undone: false,
             edited_text: None,
+            audio_kept: false,
         }
     }
 
