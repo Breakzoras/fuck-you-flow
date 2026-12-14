@@ -30,37 +30,40 @@ RELEASES = [
         "version": "0.9.25",
         "date": "2026-12-14",
         "summary": (
-            "Listen to any dictation again from History, music turns down while you speak and new voice commands "
-            "send chat messages and write lists.",
-            "Ξανακούς κάθε υπαγόρευση από το Ιστορικό, η μουσική χαμηλώνει όσο μιλάς και νέες φωνητικές εντολές "
-            "στέλνουν μηνύματα και γράφουν λίστες.",
+            "Play kept recordings from History, music turns down while you speak and new voice commands send "
+            "chat messages and write lists.",
+            "Ξανακούς τις ηχογραφήσεις σου από το Ιστορικό, η μουσική χαμηλώνει όσο μιλάς και νέες φωνητικές "
+            "εντολές στέλνουν μηνύματα και γράφουν λίστες.",
         ),
         "lines": [
             ("added",
-             "History has Play and Show in folder buttons on every dictation whose recording is still kept "
-             "(recordings stay for 30 days). Play listens to it in the window. Show in folder opens the folder "
-             "with the file selected, ready to copy.",
-             "Στο Ιστορικό, κάθε υπαγόρευση που έχει ακόμα την ηχογράφησή της δείχνει τα κουμπιά «Άκου» και "
-             "«Δείξε το αρχείο» (οι ηχογραφήσεις κρατιούνται 30 μέρες). Το «Άκου» την παίζει μέσα στο παράθυρο. "
-             "Το «Δείξε το αρχείο» ανοίγει τον φάκελο με το αρχείο επιλεγμένο, έτοιμο για αντιγραφή."),
+             "History can now play a dictation's recording and show the file in its folder, ready to copy. "
+             "It needs \"Also keep the audio\" on in Settings, Privacy, which keeps recordings for 30 days.",
+             "Το Ιστορικό παίζει πια την ηχογράφηση μιας υπαγόρευσης και δείχνει το αρχείο στον φάκελο, έτοιμο "
+             "για αντιγραφή. Χρειάζεται ανοιχτό το «Κράτα και τον ήχο» στο Απόρρητο των Ρυθμίσεων, που κρατά τις "
+             "ηχογραφήσεις 30 μέρες."),
             ("added",
-             "Music and video turn down to 15% of their volume while you speak and fade back up when you finish. "
-             "A switch in Settings turns it off.",
-             "Η μουσική και τα βίντεο χαμηλώνουν στο 15% της έντασής τους όσο μιλάς και ξανανεβαίνουν σιγά σιγά "
-             "όταν τελειώσεις. Το κλείνεις από τις Ρυθμίσεις."),
+             "Sound from other apps, music and video included, turns down to 15% while you speak and fades back "
+             "up when you finish. A switch in Settings turns it off.",
+             "Ο ήχος των άλλων εφαρμογών, μαζί η μουσική και τα βίντεο, χαμηλώνει στο 15% όσο μιλάς και "
+             "ξανανεβαίνει σιγά σιγά όταν τελειώσεις. Το κλείνεις από τις Ρυθμίσεις."),
             ("added",
              "End a dictation with \"press enter\" and Enter is pressed once the words are in, so a chat message "
-             "goes out by voice.",
+             "goes out by voice. A switch in Settings turns it off.",
              "Τελείωσε την υπαγόρευση με «πάτα enter» και το Enter πατιέται μόλις μπουν οι λέξεις, οπότε το "
-             "μήνυμα φεύγει με τη φωνή."),
+             "μήνυμα φεύγει με τη φωνή. Το κλείνεις από τις Ρυθμίσεις."),
             ("added",
              "Say \"new message\" between sentences and each part before it is sent as a chat message of its own. "
-             "The last part stays in the box for you to check.",
+             "The last part stays in the box for you to check, unless you end with \"new message\" or "
+             "\"press enter\".",
              "Πες «νέο μήνυμα» ανάμεσα σε προτάσεις και κάθε κομμάτι πριν από τη φράση στέλνεται ως χωριστό "
-             "μήνυμα. Το τελευταίο μένει στο κουτί για να το ελέγξεις."),
+             "μήνυμα. Το τελευταίο μένει στο κουτί για να το ελέγξεις, εκτός αν τελειώσεις με «νέο μήνυμα» ή "
+             "«πάτα enter»."),
             ("added",
-             "Say \"firstly ..., secondly ...\" and a numbered list is written, one item per line.",
-             "Πες «πρώτον ..., δεύτερον ...» και γράφεται αριθμημένη λίστα, ένα στοιχείο σε κάθε γραμμή."),
+             "Say \"firstly ..., secondly ...\" and a numbered list is written, one item per line. A switch in "
+             "Settings turns it off.",
+             "Πες «πρώτον ..., δεύτερον ...» και γράφεται αριθμημένη λίστα, ένα στοιχείο σε κάθε γραμμή. Το "
+             "κλείνεις από τις Ρυθμίσεις."),
             ("added",
              "A soft sound plays when recording starts and when it stops. A switch in Settings turns it off.",
              "Ένας απαλός ήχος ακούγεται όταν ξεκινά και όταν σταματά η ηχογράφηση. Τον κλείνεις από τις "
@@ -72,22 +75,24 @@ RELEASES = [
              "επόμενο άνοιγμα η Αρχική σού προτείνει να γίνει κείμενο ο ήχος που σώθηκε."),
             ("improved",
              "The app remembers the microphones you chose, in order. When your first choice is unplugged it "
-             "records from the one you picked before it, and a newly plugged-in microphone gets a question on Home.",
-             "Η εφαρμογή θυμάται τα μικρόφωνα που διάλεξες, με τη σειρά. Όταν λείπει το πρώτο, γράφει από "
-             "αυτό που είχες διαλέξει πριν από αυτό και για κάθε καινούριο μικρόφωνο σε ρωτάει στην Αρχική."),
+             "records from your previous one until it is back, and Home asks about any new microphone you plug in.",
+             "Η εφαρμογή θυμάται τα μικρόφωνα που διάλεξες, με τη σειρά. Όταν λείπει το πρώτο, γράφει από το "
+             "προηγούμενο ώσπου να ξανασυνδεθεί και για κάθε καινούριο μικρόφωνο σε ρωτάει στην Αρχική."),
             ("improved",
-             "If the chosen microphone sends only silence, the recording moves to another real microphone.",
-             "Αν το μικρόφωνο που διάλεξες στέλνει μόνο σιωπή, η ηχογράφηση περνά σε άλλο πραγματικό μικρόφωνο."),
+             "If the chosen microphone sends only silence, the recording moves to another real microphone. "
+             "A switch in Settings turns it off.",
+             "Αν το μικρόφωνο που διάλεξες στέλνει μόνο σιωπή, η ηχογράφηση περνά σε άλλο πραγματικό μικρόφωνο. "
+             "Το κλείνεις από τις Ρυθμίσεις."),
             ("improved",
-             "When the privacy settings of Windows block the microphone, the app says so and opens the right "
-             "page of Settings.",
+             "When the privacy settings of Windows block the microphone, the app says so and opens the microphone "
+             "page of Windows Settings.",
              "Όταν οι ρυθμίσεις απορρήτου των Windows κλείνουν το μικρόφωνο, η εφαρμογή το λέει και ανοίγει τη "
-             "σωστή σελίδα των Ρυθμίσεων."),
+             "σελίδα του μικροφώνου στις Ρυθμίσεις των Windows."),
             ("improved",
-             "A short note appears after a dictation whose sound was very noisy, so you know why words came out "
-             "wrong.",
-             "Μετά από υπαγόρευση με πολύ θόρυβο βγαίνει ένα μικρό μήνυμα, για να ξέρεις γιατί βγήκαν λάθος "
-             "λέξεις."),
+             "A short note appears after a dictation whose sound was very noisy, so you know why some words may "
+             "be wrong. A switch in Settings turns it off.",
+             "Μετά από υπαγόρευση με πολύ θόρυβο βγαίνει ένα μικρό μήνυμα, για να ξέρεις γιατί ίσως βγήκαν λάθος "
+             "λέξεις. Το κλείνεις από τις Ρυθμίσεις."),
             ("improved",
              None,
              "Το ελληνικό έτοιμο λεξικό έφτασε τις 767 διορθώσεις."),
@@ -95,10 +100,10 @@ RELEASES = [
              "A quiet last sentence at the end of a long dictation is kept in the text.",
              "Μια σιγανή τελευταία πρόταση στο τέλος μεγάλης υπαγόρευσης μένει πια στο κείμενο."),
             ("fixed",
-             "Smaller fixes: \"no, no\" said for emphasis keeps the words before it.",
-             "Μικρότερες διορθώσεις: το «όχι, όχι» για έμφαση κρατά τα λόγια πριν από αυτό, μια εντολή όπως "
-             "«κάνε αυτό, πες μου» παίρνει τελεία, μια πρόταση που τελειώνει σε «τα εξής» κρατά την τελεία της "
-             "και φεύγει η περιττή απόστροφος μετά από λατινική λέξη."),
+             "Smaller fixes: \"no, no\" said for emphasis stays in the text.",
+             "Μικρότερες διορθώσεις: το «όχι, όχι» για έμφαση μένει στο κείμενο, μια εντολή όπως «κάνε αυτό, "
+             "πες μου» παίρνει τελεία, μια πρόταση που τελειώνει σε «τα εξής» κρατά την τελεία της και φεύγει η "
+             "περιττή απόστροφος μετά από λέξη με λατινικά γράμματα."),
         ],
     },
     {
