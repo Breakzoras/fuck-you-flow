@@ -330,6 +330,18 @@ impl EngineManager {
         s.transcribe(req).await
     }
 
+    /// Called at the key press: when Windows has moved the engine's memory
+    /// out to the page file, bring it back while the user still speaks.
+    pub async fn wake_if_asleep(&self) {
+        if self.provider_name.read().as_str() == "openai_compatible" {
+            return;
+        }
+        let local = self.local.read().clone();
+        if let Some(s) = local {
+            s.wake_if_asleep().await;
+        }
+    }
+
     pub async fn stop(&self) {
         let local = self.local.read().clone();
         if let Some(s) = local {

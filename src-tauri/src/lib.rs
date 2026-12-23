@@ -26,6 +26,7 @@ pub mod overlay;
 pub mod packs;
 pub mod paths;
 pub mod pipeline;
+pub mod resident;
 pub mod scratch;
 pub mod settings;
 pub mod sharing;

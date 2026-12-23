@@ -293,6 +293,28 @@ impl WhisperServer {
         }
     }
 
+    /// Half a second of silence with the speech check off: with it on, the
+    /// silence never reaches the model and brings nothing back (measured on
+    /// 23 December 2026: 1 -> 4 MB against 1 -> 63 MB, for 270 ms). Only on a
+    /// graphics card: on the processor the same silence takes seconds and
+    /// would stand in front of the user's own words.
+    pub async fn wake_if_asleep(&self) {
+        let ram = self.pid().and_then(crate::resident::ram_now_mb);
+        if !self.cfg.use_gpu || !self.is_ready() || !crate::resident::engine_is_asleep(ram) {
+            return;
+        }
+        let t = Instant::now();
+        let silence = crate::audio::encode_wav(&vec![0.0f32; 8000]);
+        let woke = self
+            .transcribe(TranscriptionRequest { wav: silence, language: "en".into(), prompt: None, beam_size: 1, vad: false })
+            .await;
+        let now = self.pid().and_then(crate::resident::ram_now_mb);
+        match woke {
+            Ok(_) => tracing::info!("speech engine awake in {} ms ({} -> {} MB)", t.elapsed().as_millis(), ram.unwrap_or(0), now.unwrap_or(0)),
+            Err(e) => tracing::warn!("speech engine could not be woken early: {e}"),
+        }
+    }
+
     pub async fn stop(&self) {
         let child = self.inner.lock().child.take();
         if let Some(mut c) = child {

@@ -914,6 +914,9 @@ async fn end_route(app: &tauri::AppHandle, shared: &Arc<Shared>, r: Routed, canc
 fn wake_text_rules(shared: &Arc<Shared>) {
     let shared = shared.clone();
     tokio::task::spawn_blocking(move || {
+        // About 1 MB for the engine means its memory went to the page file.
+        let mb = |pid: Option<u32>| pid.and_then(crate::resident::ram_now_mb).map_or("?".into(), |m| m.to_string());
+        tracing::info!("memory at the press: app {} MB, speech engine {} MB", mb(Some(std::process::id())), mb(shared.engine.local_pid()));
         let t = Instant::now();
         let opts = CleanupOptions {
             intensity: shared.settings.read().cleanup.intensity.clone(),
@@ -1007,6 +1010,8 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
     }
     shared.audio.start_recording();
     wake_text_rules(shared);
+    let engine = shared.engine.clone();
+    tokio::spawn(async move { engine.wake_if_asleep().await });
     crate::sounds::play_start(settings.general.play_sounds);
     crate::media::begin(settings.audio.duck_media);
     CAPTURE_ESCAPE.store(true, std::sync::atomic::Ordering::Relaxed);
