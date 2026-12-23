@@ -904,6 +904,35 @@ async fn end_route(app: &tauri::AppHandle, shared: &Arc<Shared>, r: Routed, canc
     schedule_idle(app, shared, idle_timer, 700);
 }
 
+/// Runs the text rules once on a stock sentence while the user starts to speak.
+///
+/// On a PC short of memory Windows moves an idle app to the disk. On 22 and 23
+/// December 2026 the words were ready and then waited 4 seconds on average (up
+/// to 41) after half an hour without a dictation. Whatever has to come back
+/// from the disk now does so during the first words. The log line says how long
+/// it took: a few ms on a PC with memory to spare.
+fn wake_text_rules(shared: &Arc<Shared>) {
+    let shared = shared.clone();
+    tokio::task::spawn_blocking(move || {
+        let t = Instant::now();
+        let opts = CleanupOptions {
+            intensity: shared.settings.read().cleanup.intensity.clone(),
+            remove_fillers: true,
+            resolve_self_corrections: true,
+            auto_punctuate: true,
+            auto_capitalize: true,
+            trailing_punctuation: true,
+            capitalize_first: true,
+            language: "el".into(),
+            dictionary_language: Some("multi".into()),
+        };
+        let dict = shared.dict.read();
+        let snips = shared.snippets.read();
+        let _ = run_deterministic("ε, τι ώρα θα έρθεις αύριο, όχι, μεθαύριο, and what do you think about the new version", &opts, &dict, &snips);
+        tracing::info!("text rules awake in {} ms", t.elapsed().as_millis());
+    });
+}
+
 fn set_phase(shared: &Shared, phase: Phase, hands_free: bool) {
     let mut s = shared.snapshot.lock();
     s.phase = phase;
@@ -977,6 +1006,7 @@ async fn begin(app: &tauri::AppHandle, shared: &Arc<Shared>, mode: Mode, level_t
         }
     }
     shared.audio.start_recording();
+    wake_text_rules(shared);
     crate::sounds::play_start(settings.general.play_sounds);
     crate::media::begin(settings.audio.duck_media);
     CAPTURE_ESCAPE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1875,6 +1905,7 @@ async fn process(
     }
 
     // 5. Cleanup.
+    let words_ready = Instant::now();
     emit(OverlayPayload { state: OverlayState::Cleaning, message: None, preview: None, can_retry: false, seconds: 0.0, movable: false });
     let effective_lang = settings.language.effective(result.detected_language.as_deref(), &raw);
     let opts = CleanupOptions {
@@ -1891,10 +1922,14 @@ async fn process(
         language: effective_lang.clone(),
         dictionary_language: Some(settings.language.dictionary_code(&effective_lang)),
     };
-    let outcome = {
+    let overlay_ms = words_ready.elapsed().as_millis();
+    let (outcome, lock_ms, rules_ms) = {
+        let t = Instant::now();
         let dict = shared.dict.read();
         let snips = shared.snippets.read();
-        run_deterministic(&raw, &opts, &dict, &snips)
+        let lock_ms = t.elapsed().as_millis();
+        let t = Instant::now();
+        (run_deterministic(&raw, &opts, &dict, &snips), lock_ms, t.elapsed().as_millis())
     };
     if outcome.cleaned.trim().is_empty() {
         nothing_here!(1200)
@@ -2022,9 +2057,18 @@ async fn process(
         let target = ctx.target.clone();
         let text = final_text.clone();
         let messages = messages.clone();
+        let asked_ms = words_ready.elapsed().as_millis();
         let report = tokio::task::spawn_blocking(move || {
+            let worker_ms = words_ready.elapsed().as_millis() - asked_ms;
             // focus back to the target if it drifted
-            if insertion::foreground_hwnd() != target.hwnd && !insertion::restore_focus(&target) {
+            let focused = insertion::foreground_hwnd() == target.hwnd || insertion::restore_focus(&target);
+            // Where the time goes between the finished words and the paste. The
+            // slow dictations of December 2026 had nothing in the log here.
+            tracing::info!(
+                "words to paste: {} ms (overlay {overlay_ms}, locks {lock_ms}, text rules {rules_ms}, worker {worker_ms})",
+                words_ready.elapsed().as_millis()
+            );
+            if !focused {
                 return (insertion::copy_only(&text), true, None);
             }
             let put = |t: &str| match method {

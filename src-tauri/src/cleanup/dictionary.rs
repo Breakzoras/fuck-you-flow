@@ -7,6 +7,7 @@
 //! and "Λούραμ" never matches inside "Λούραμπ".
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use fancy_regex::{Regex, RegexBuilder};
 use serde::Serialize;
@@ -23,13 +24,45 @@ pub struct DictResult {
 
 struct Compiled {
     rule: DictionaryRule,
-    regex: Regex,
+    /// Built the first time the rule's words turn up in a text. `None` inside
+    /// means the pattern could not be built.
+    regex: OnceLock<Option<Regex>>,
     /// Contexts (surrounding text) in which the user said "do not replace here".
     exceptions: Vec<String>,
 }
 
+impl Compiled {
+    fn regex(&self) -> Option<&Regex> {
+        self.regex.get_or_init(|| boundary_regex(&self.rule.wrong, &self.rule.match_mode, self.rule.case_sensitive)).as_ref()
+    }
+}
+
+/// One rule in the quick look that runs before any regex: where its longest
+/// word stands in `DictionaryEngine::words`, and whose language it is.
+struct Probe {
+    start: u32,
+    end: u32,
+    scope: Scope,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Scope {
+    Every,
+    English,
+    Other,
+}
+
 pub struct DictionaryEngine {
     rules: Vec<Compiled>,
+    /// One per rule, in the same order.
+    ///
+    /// Every dictation used to run every rule's regex. With 1,866 rules that
+    /// kept a regex in memory for each and read all of them each time, and on a
+    /// PC short of memory Windows had moved them to the disk while the app sat
+    /// idle. The words now stand in one short string, and only a rule whose
+    /// longest word is in the text reaches its regex (23 December 2026).
+    probes: Vec<Probe>,
+    words: String,
     /// In how many recent dictations each hint name was said, by `name_key`.
     /// Filled by `count_said`; empty until then.
     said: HashMap<String, usize>,
@@ -59,22 +92,45 @@ fn boundary_regex(wrong: &str, mode: &str, case_sensitive: bool) -> Option<Regex
     RegexBuilder::new(&pattern).case_insensitive(!case_sensitive).build().ok()
 }
 
+/// Letters as the quick look compares them. Two letters the regex takes for the
+/// same one without case must come out equal here, or a rule would be missed;
+/// going down, up and down again also joins σ with ς and ß with ẞ
+/// (`folding_joins_every_letter_the_regex_joins`).
+fn fold(t: &str) -> String {
+    t.chars().flat_map(char::to_lowercase).flat_map(char::to_uppercase).flat_map(char::to_lowercase).collect()
+}
+
 impl DictionaryEngine {
     pub fn empty() -> Self {
-        Self { rules: Vec::new(), said: HashMap::new() }
+        Self { rules: Vec::new(), probes: Vec::new(), words: String::new(), said: HashMap::new() }
     }
 
     pub fn new(rules: Vec<DictionaryRule>, exceptions: Vec<(String, String)>) -> Self {
         let mut compiled = Vec::new();
         for rule in rules.into_iter().filter(|r| r.enabled) {
-            if let Some(regex) = boundary_regex(&rule.wrong, &rule.match_mode, rule.case_sensitive) {
+            if !rule.wrong.trim().is_empty() {
                 let ex = exceptions.iter().filter(|(rid, _)| rid == &rule.id).map(|(_, c)| c.clone()).collect();
-                compiled.push(Compiled { rule, regex, exceptions: ex });
+                compiled.push(Compiled { rule, regex: OnceLock::new(), exceptions: ex });
             }
         }
         // longer "wrong" first so "Λούραμ ΑΙ" wins over "Λούραμ"
         compiled.sort_by(|a, b| b.rule.wrong.chars().count().cmp(&a.rule.wrong.chars().count()));
-        Self { rules: compiled, said: HashMap::new() }
+        let mut words = String::new();
+        let probes = compiled
+            .iter()
+            .map(|c| {
+                let start = words.len() as u32;
+                // One word only: a phrase rule allows any white space between its words.
+                words.push_str(&fold(c.rule.wrong.split_whitespace().max_by_key(|w| w.len()).unwrap_or_default()));
+                let scope = match c.rule.language.as_deref() {
+                    None => Scope::Every,
+                    Some("en") => Scope::English,
+                    Some(_) => Scope::Other,
+                };
+                Probe { start, end: words.len() as u32, scope }
+            })
+            .collect();
+        Self { rules: compiled, probes, words, said: HashMap::new() }
     }
 
     pub fn len(&self) -> usize {
@@ -91,17 +147,25 @@ impl DictionaryEngine {
         let mut out = text.to_string();
         let mut applied = Vec::new();
         let mut rule_ids = Vec::new();
-        for c in &self.rules {
-            if let Some(lang) = &c.rule.language {
-                // An English rule can only ever match Latin letters, and Latin
-                // letters inside a Greek dictation are English words or names,
-                // so it runs wherever such letters are.
-                let english_here = lang == "en" && out.chars().any(|ch| ch.is_ascii_alphabetic());
-                if language != "auto" && language != "multi" && lang != language && !english_here {
-                    continue;
-                }
+        let any_language = language == "auto" || language == "multi";
+        // Both follow `out`, which changes when a rule fires.
+        let mut folded = fold(&out);
+        let mut latin = out.chars().any(|ch| ch.is_ascii_alphabetic());
+        for (probe, c) in self.probes.iter().zip(&self.rules) {
+            // An English rule can only ever match Latin letters, and Latin
+            // letters inside a Greek dictation are English words or names,
+            // so it runs wherever such letters are.
+            if probe.scope == Scope::English && !any_language && language != "en" && !latin {
+                continue;
             }
-            if !c.regex.is_match(&out).unwrap_or(false) {
+            if !folded.contains(&self.words[probe.start as usize..probe.end as usize]) {
+                continue;
+            }
+            if probe.scope == Scope::Other && !any_language && c.rule.language.as_deref() != Some(language) {
+                continue;
+            }
+            let Some(regex) = c.regex() else { continue };
+            if !regex.is_match(&out).unwrap_or(false) {
                 continue;
             }
             // exception contexts: if the user marked this exact surrounding text as
@@ -109,11 +173,13 @@ impl DictionaryEngine {
             if c.exceptions.iter().any(|ctx| !ctx.is_empty() && out.contains(ctx.as_str())) {
                 continue;
             }
-            let replaced = super::replace_all_or_keep(&c.regex, &out, |caps: &fancy_regex::Captures<_>| preserve_case(&caps[0], &c.rule.correct)).to_string();
+            let replaced = super::replace_all_or_keep(regex, &out, |caps: &fancy_regex::Captures<_>| preserve_case(&caps[0], &c.rule.correct)).to_string();
             if replaced != out {
                 applied.push(format!("{} -> {}", c.rule.wrong, c.rule.correct));
                 rule_ids.push(c.rule.id.clone());
                 out = replaced;
+                folded = fold(&out);
+                latin = out.chars().any(|ch| ch.is_ascii_alphabetic());
             }
         }
         DictResult { text: out, applied, rule_ids }
@@ -515,5 +581,161 @@ mod tests {
         assert_eq!(terms.len(), 2);
         let p = build_hint_prompt(&terms, "el", "el").unwrap();
         assert!(p.starts_with("Λεξιλόγιο: "));
+    }
+
+    /// The quick look must never hide a rule its regex would have matched.
+    /// Every letter with a case goes through the regex's own idea of "same
+    /// letter", and each pair it joins has to fold to the same text.
+    #[test]
+    fn folding_joins_every_letter_the_regex_joins() {
+        let cased: Vec<char> = ('\u{41}'..='\u{1E943}')
+            .filter(|c| c.is_alphabetic() && (c.to_lowercase().ne([*c]) || c.to_uppercase().ne([*c])))
+            .collect();
+        let all: String = cased.iter().collect();
+        assert!(cased.len() > 2000);
+        for c in &cased {
+            let re = RegexBuilder::new(&fancy_regex::escape(&c.to_string())).case_insensitive(true).build().unwrap();
+            for m in re.find_iter(&all) {
+                let m = m.unwrap().as_str().to_string();
+                assert_eq!(fold(&m), fold(&c.to_string()), "{c} and {m}");
+            }
+        }
+    }
+
+    /// What `apply` did before the quick look: every regex on every text.
+    fn apply_every_regex(e: &DictionaryEngine, text: &str, language: &str) -> (String, Vec<String>) {
+        let (mut out, mut ids) = (text.to_string(), Vec::new());
+        for c in &e.rules {
+            if let Some(lang) = &c.rule.language {
+                let english_here = lang == "en" && out.chars().any(|ch| ch.is_ascii_alphabetic());
+                if language != "auto" && language != "multi" && lang != language && !english_here {
+                    continue;
+                }
+            }
+            let Some(regex) = c.regex() else { continue };
+            if !regex.is_match(&out).unwrap_or(false) || c.exceptions.iter().any(|ctx| !ctx.is_empty() && out.contains(ctx.as_str())) {
+                continue;
+            }
+            let replaced = super::super::replace_all_or_keep(regex, &out, |caps: &fancy_regex::Captures<_>| preserve_case(&caps[0], &c.rule.correct)).to_string();
+            if replaced != out {
+                ids.push(c.rule.id.clone());
+                out = replaced;
+            }
+        }
+        (out, ids)
+    }
+
+    #[test]
+    fn the_quick_look_changes_no_result() {
+        let mut english = rule("web doc", "Webdock", "phrase", false);
+        english.language = Some("en".into());
+        let mut greek = rule("κάβουρος", "κάβουρας", "whole_word", false);
+        greek.language = Some("el".into());
+        let rules = vec![
+            english,
+            greek,
+            rule("Τάσος", "Τάσσος", "whole_word", false),
+            rule("ναι", "Ναι.", "exact", false),
+            rule("καρότο", "web doc", "whole_word", false), // feeds the rule for "web doc", which is longer and ran already
+            rule("καρότσι", "κάβουρος", "whole_word", false),
+            rule("IBM", "ibm", "whole_word", true),
+            rule("   ", "x", "whole_word", false),
+        ];
+        let e = DictionaryEngine::new(rules, vec![]);
+        assert_eq!(e.len(), 7, "a rule without words is dropped");
+        for text in ["Ο ΤΆΣΟΣ και ο τάσος πήγαν στο Web   Doc.", " ΝΑΙ ", "Το καρότο και το καρότσι", "ibm IBM", "Κάβουρος, web doc", "τίποτα", ""] {
+            for lang in ["el", "en", "auto", "multi", "fr"] {
+                let new = e.apply(text, lang);
+                assert_eq!((new.text, new.rule_ids), apply_every_regex(&e, text, lang), "{text} / {lang}");
+            }
+        }
+        assert_eq!(e.apply("Ο ΤΆΣΟΣ ήρθε", "el").text, "Ο Τάσσος ήρθε");
+    }
+
+    /// Offline check on real data that stays outside the repo: FYF_DICT_RULES is
+    /// a JSON list of rules, FYF_DICT_TEXTS a JSON list of [text, language].
+    /// Compares both ways on every text and prints what each costs.
+    #[test]
+    #[ignore]
+    fn replay_dictionary() {
+        let (Ok(rules), Ok(texts)) = (std::env::var("FYF_DICT_RULES"), std::env::var("FYF_DICT_TEXTS")) else { return };
+        let rules: Vec<DictionaryRule> = serde_json::from_str(&std::fs::read_to_string(rules).unwrap()).unwrap();
+        let texts: Vec<(String, String)> = serde_json::from_str(&std::fs::read_to_string(texts).unwrap()).unwrap();
+        let t0 = std::time::Instant::now();
+        let e = DictionaryEngine::new(rules, vec![]);
+        println!("{} rules loaded in {:?}", e.len(), t0.elapsed());
+        #[cfg(windows)]
+        {
+            let sample = &texts[texts.len() - 200..];
+            let built = || e.rules.iter().filter(|c| c.regex.get().is_some()).count();
+            let run = |old: bool| {
+                for (t, _) in sample {
+                    if old { apply_every_regex(&e, t, "multi"); } else { e.apply(t, "multi"); }
+                }
+            };
+            for old in [false, true] {
+                let before = memory().1;
+                run(old);
+                let kept = memory().1.saturating_sub(before);
+                let t = std::time::Instant::now();
+                run(old);
+                let warm = t.elapsed() / sample.len() as u32;
+                empty_working_set();
+                let (faults, t) = (memory().0, std::time::Instant::now());
+                let (text, _) = &sample[7];
+                if old { apply_every_regex(&e, text, "multi"); } else { e.apply(text, "multi"); }
+                println!("{}: {} regexes built, {} KB more memory, {warm:?} per text, after idle {:?} and {} pages read back",
+                    if old { "every regex" } else { "quick look" }, built(), kept / 1024, t.elapsed(), memory().0 - faults);
+            }
+        }
+        let bad = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for k in 0..4 {
+                let (e, texts, bad) = (&e, &texts, &bad);
+                s.spawn(move || {
+                    for (i, (t, lang)) in texts.iter().enumerate().filter(|(i, _)| i % 4 == k) {
+                        let lang = if i % 3 == 0 { lang.as_str() } else { "multi" };
+                        let new = e.apply(t, lang);
+                        if (new.text, new.rule_ids) != apply_every_regex(e, t, lang) {
+                            bad.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        }
+                    }
+                });
+            }
+        });
+        println!("{} texts compared, {} differ", texts.len(), bad.load(std::sync::atomic::Ordering::Relaxed));
+        assert_eq!(bad.load(std::sync::atomic::Ordering::Relaxed), 0);
+    }
+
+    #[cfg(windows)]
+    #[repr(C)]
+    #[derive(Default)]
+    struct MemoryCounters {
+        size: u32,
+        page_faults: u32,
+        sizes: [usize; 8],
+        private: usize,
+    }
+
+    #[cfg(windows)]
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn K32GetProcessMemoryInfo(process: isize, counters: *mut MemoryCounters, size: u32) -> i32;
+        fn K32EmptyWorkingSet(process: isize) -> i32;
+    }
+
+    /// (page faults so far, private bytes) of this process.
+    #[cfg(windows)]
+    fn memory() -> (u32, usize) {
+        let size = std::mem::size_of::<MemoryCounters>() as u32;
+        let mut m = MemoryCounters { size, ..Default::default() };
+        assert_ne!(unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size) }, 0);
+        (m.page_faults, m.private)
+    }
+
+    #[cfg(windows)]
+    fn empty_working_set() {
+        assert_ne!(unsafe { K32EmptyWorkingSet(GetCurrentProcess()) }, 0);
     }
 }
