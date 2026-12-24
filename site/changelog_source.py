@@ -27,6 +27,60 @@ KINDS = {
 
 RELEASES = [
     {
+        "version": "0.9.26",
+        "date": "2026-12-24",
+        "summary": (
+            "Bring in your words from other dictation apps, find anything you said with one shortcut and wait less "
+            "for the text.",
+            "Φέρνεις τις λέξεις σου από άλλες εφαρμογές υπαγόρευσης, βρίσκεις ό,τι είπες με μία συντόμευση και "
+            "περιμένεις λιγότερο για το κείμενο.",
+        ),
+        "lines": [
+            ("added",
+             "Quick history: press Shift + Alt + H (the left Alt) and your recent dictations open over the window "
+             "you work in. Type a word to find one and press Enter to write it there. You can change the shortcut "
+             "in Settings.",
+             "Γρήγορο ιστορικό: πάτα Shift + Alt + H (το αριστερό Alt) και οι πρόσφατες υπαγορεύσεις σου ανοίγουν "
+             "πάνω από το παράθυρο που δουλεύεις. Γράψε μια λέξη για να βρεις αυτή που θέλεις και με Enter γράφεται "
+             "εκεί. Τη συντόμευση την αλλάζεις από τις Ρυθμίσεις."),
+            ("added",
+             "The Dictionary page brings in the words you taught another dictation app, from a CSV, TXT or JSON "
+             "file or straight from Wispr Flow on the same computer. You see what would come in before anything is "
+             "added, and your own corrections stay as they are.",
+             "Το Λεξικό φέρνει τις λέξεις που έμαθες σε άλλη εφαρμογή υπαγόρευσης, από αρχείο CSV, TXT ή JSON ή "
+             "κατευθείαν από το Wispr Flow του ίδιου υπολογιστή. Βλέπεις τι θα μπει πριν προστεθεί κάτι και οι "
+             "δικές σου διορθώσεις μένουν όπως είναι."),
+            ("improved",
+             "The text arrives sooner after you stop speaking on a computer that is short of memory, above all with "
+             "a large dictionary. The app also takes less memory.",
+             "Το κείμενο έρχεται πιο γρήγορα μόλις σταματήσεις να μιλάς σε υπολογιστή που του λείπει μνήμη, ειδικά "
+             "με μεγάλο λεξικό. Η εφαρμογή πιάνει και λιγότερη μνήμη."),
+            ("improved",
+             None,
+             "Τα ερωτηματικά μπαίνουν πιο σωστά: πάνε στο κομμάτι που ρωτάει ακόμα κι όταν ακολουθεί κάτι άλλο. "
+             "Προτάσεις όπως «Τι θέλω να πω, ...» κρατούν την τελεία τους."),
+            ("improved",
+             "The installer waits until the old version has closed completely before it replaces it, and changes "
+             "nothing if it cannot. It opens in English on a Windows in any language it does not speak.",
+             "Ο εγκαταστάτης περιμένει να κλείσει τελείως η παλιά έκδοση πριν την αλλάξει και δεν πειράζει τίποτα "
+             "αν δεν μπορεί. Όλα τα μηνύματά του βγαίνουν πια και στα ελληνικά."),
+            ("fixed",
+             "Fewer words go missing when you pause inside a sentence or say the same phrase twice.",
+             "Χάνονται λιγότερες λέξεις όταν κάνεις παύση μέσα στην πρόταση ή λες την ίδια φράση δύο φορές."),
+            ("fixed",
+             "A sentence the speech engine did not catch is heard a second time, so it can still reach the text.",
+             "Μια πρόταση που δεν έπιασε η μηχανή ομιλίας ακούγεται δεύτερη φορά, για να μπει τελικά στο κείμενο."),
+            ("fixed",
+             "The text reaches the window more reliably while another program, such as Remote Desktop, uses the "
+             "clipboard.",
+             "Το κείμενο φτάνει πιο σίγουρα στο παράθυρο όταν ένα άλλο πρόγραμμα, όπως η Απομακρυσμένη επιφάνεια "
+             "εργασίας, χρησιμοποιεί το πρόχειρο."),
+            ("fixed",
+             "Shortcuts also work while a window of the app itself is in front.",
+             "Οι συντομεύσεις δουλεύουν και όταν είναι μπροστά ένα παράθυρο της ίδιας της εφαρμογής."),
+        ],
+    },
+    {
         "version": "0.9.25",
         "date": "2026-12-14",
         "summary": (
