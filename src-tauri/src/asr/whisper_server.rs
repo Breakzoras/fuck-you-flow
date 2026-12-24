@@ -359,6 +359,15 @@ impl WhisperServer {
     }
 }
 
+/// How the engine's voice filter treats the pauses inside a piece. By default
+/// it cuts out every pause over 100 ms and leaves 30 ms around each stretch of
+/// speech, and it took up to 62% out of a piece. The words then ran into each
+/// other, and where somebody says a phrase twice the engine skipped from the
+/// first time to the second. With these it removes only a pause of a second or
+/// more. Measured on 24 December 2026 (docs/QUESTION-RULES.md has no part in
+/// this; the numbers are in the commit).
+const VAD_PAUSES: [(&str, &str); 2] = [("vad_min_silence_duration_ms", "1000"), ("vad_speech_pad_ms", "300")];
+
 #[async_trait::async_trait]
 impl TranscriptionProvider for WhisperServer {
     fn name(&self) -> &'static str {
@@ -390,6 +399,11 @@ impl TranscriptionProvider for WhisperServer {
             .text("language", req.language.clone())
             .text("vad", if req.vad { "true" } else { "false" })
             .text("beam_size", req.beam_size.max(1).to_string());
+        if req.vad {
+            for (name, value) in VAD_PAUSES {
+                form = form.text(name, value);
+            }
+        }
         if let Some(p) = req.prompt.filter(|p| !p.trim().is_empty()) {
             form = form.text("prompt", p);
         }
