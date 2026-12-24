@@ -9,6 +9,8 @@
 //! The window is made the first time it is asked for. A hidden one from the
 //! start would hold its memory on every computer, also where nobody uses it.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use parking_lot::Mutex;
 use tauri::{Emitter, Manager, PhysicalPosition};
 
@@ -18,6 +20,9 @@ const LABEL: &str = "quick";
 
 /// The window the user was in when the list came up: where the text goes.
 static TARGET: Mutex<Option<Target>> = Mutex::new(None);
+/// How many times the list came up, so a wait that began for an earlier time
+/// does not close a later one.
+static SHOWN: AtomicU32 = AtomicU32::new(0);
 
 fn window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window(LABEL)
@@ -25,6 +30,14 @@ fn window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
 
 pub fn is_open(app: &tauri::AppHandle) -> bool {
     window(app).is_some_and(|w| w.is_visible().unwrap_or(false))
+}
+
+/// Whether the list has the keyboard.
+fn in_front(w: &tauri::WebviewWindow) -> bool {
+    #[cfg(windows)]
+    return w.hwnd().is_ok_and(|h| h.0 as isize == insertion::foreground_hwnd());
+    #[cfg(not(windows))]
+    w.is_focused().unwrap_or(true)
 }
 
 /// The shortcut: brings the list up, or takes it away when it is up already.
@@ -59,6 +72,7 @@ pub async fn toggle(app: &tauri::AppHandle) {
     if let (Some((left, top, right, bottom)), Ok(size)) = (crate::overlay::work_area_for(target.hwnd), w.outer_size()) {
         let _ = w.set_position(PhysicalPosition::new((left + right - size.width as i32) / 2, (top + bottom - size.height as i32) / 2));
     }
+    SHOWN.fetch_add(1, Ordering::SeqCst);
     *TARGET.lock() = Some(target);
     let _ = w.show();
     focus(&w).await;
@@ -91,9 +105,11 @@ pub fn take_target(app: &tauri::AppHandle) -> Option<Target> {
 
 /// Closes the list and puts the user back where they were. A dictation that
 /// starts while the list is up calls this first: its words belong to the
-/// window behind, never to the search box.
+/// window behind, never to the search box. A user who already clicked into
+/// another window stays there.
 pub async fn dismiss(app: &tauri::AppHandle) {
-    if let Some(t) = take_target(app) {
+    let ours = window(app).is_some_and(|w| in_front(&w));
+    if let Some(t) = take_target(app).filter(|_| ours) {
         let _ = tokio::task::spawn_blocking(move || insertion::restore_focus(&t)).await;
     }
 }
@@ -104,14 +120,11 @@ pub async fn dismiss(app: &tauri::AppHandle) {
 /// frame.
 pub fn focus_lost(app: &tauri::AppHandle) {
     let app = app.clone();
+    let shown = SHOWN.load(Ordering::SeqCst);
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         let Some(w) = window(&app) else { return };
-        #[cfg(windows)]
-        let in_front = w.hwnd().is_ok_and(|h| h.0 as isize == insertion::foreground_hwnd());
-        #[cfg(not(windows))]
-        let in_front = w.is_focused().unwrap_or(true);
-        if !in_front && is_open(&app) {
+        if SHOWN.load(Ordering::SeqCst) == shown && !in_front(&w) && is_open(&app) {
             take_target(&app);
         }
     });

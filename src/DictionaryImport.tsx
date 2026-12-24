@@ -39,10 +39,10 @@ export default function DictionaryImport({ onDone, onClose }: { onDone: () => vo
   };
 
   const add = async () => {
-    if (!from) return;
+    if (!from || !plan) return;
     setBusy(true);
     try {
-      toast(t("import_done", { n: await api.importApply(from) }));
+      toast(t("import_done", { n: await api.importApply(from, plan.add.map((r) => [r.wrong, r.correct])) }));
       onDone();
       onClose();
     } catch (e) { setProblem(say(e)); } finally { setBusy(false); }

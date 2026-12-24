@@ -168,8 +168,14 @@ const KEPT_LIMIT: usize = 5;
 
 /// Whether a rule against `word` would change text the user has been leaving
 /// as it is. Asked about corrections that come from another app.
-pub fn is_a_word_of_theirs(db: &Db, word: &str) -> bool {
-    !technical(word) && db.kept_occurrences(word, "").unwrap_or(0) >= KEPT_LIMIT
+/// `texts` is `Db::kept_texts`, read once for a whole list.
+pub fn is_a_word_of_theirs(texts: &[String], word: &str) -> bool {
+    if technical(word) {
+        return false;
+    }
+    let word = word.to_lowercase();
+    let Ok(re) = regex::Regex::new(&format!(r"(^|\W){}(\W|$)", regex::escape(&word))) else { return false };
+    texts.iter().filter(|t| t.contains(&word) && re.is_match(t)).take(KEPT_LIMIT).count() >= KEPT_LIMIT
 }
 
 /// A near fix earns a suggestion on real evidence: made twice in this edit,

@@ -50,6 +50,7 @@ function Quick() {
 
   const refresh = useCallback(() => {
     down.current = null;
+    window.clearTimeout(clicked.current);
     setTyped("");
     setAt(0);
     list.current?.scrollTo({ top: 0 });
@@ -76,6 +77,14 @@ function Quick() {
   }, [at, shown]);
 
   const paste = (row?: QuickRow) => { if (row) invoke("quick_paste", { id: row.id }).catch(() => {}); };
+  // A second click of a double click would land on the program behind once the
+  // list is gone, so a click waits for it before it writes.
+  const clicked = useRef(0);
+  const click = (row: QuickRow, i: number) => {
+    setAt(i);
+    window.clearTimeout(clicked.current);
+    clicked.current = window.setTimeout(() => paste(row), 300);
+  };
   const close = () => { invoke("quick_close").catch(() => {}); };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -114,7 +123,7 @@ function Quick() {
         <ul id="quick-list" ref={list} role="listbox" aria-label={t.list}>
           {shown.map((r, i) => (
             // The mouse press is kept from taking the focus out of the search box.
-            <li key={r.id} id={`q-${r.id}`} role="option" aria-selected={i === at} onMouseDown={(e) => e.preventDefault()} onClick={() => { setAt(i); paste(r); }}>
+            <li key={r.id} id={`q-${r.id}`} role="option" aria-selected={i === at} onMouseDown={(e) => e.preventDefault()} onClick={() => click(r, i)}>
               <div className="text">{r.text}</div>
               <div className="meta">{when(r.created_at)}{r.app ? ` · ${r.app}` : ""}</div>
             </li>

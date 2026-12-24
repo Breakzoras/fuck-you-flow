@@ -659,6 +659,15 @@ impl Db {
         Ok(n)
     }
 
+    /// Every transcript as the user left it, in small letters: what
+    /// `kept_occurrences` looks through, for a caller with many words to ask.
+    pub fn kept_texts(&self) -> anyhow::Result<Vec<String>> {
+        let conn = self.conn.lock();
+        let mut st = conn.prepare("SELECT COALESCE(edited_text, final_text) FROM history")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        Ok(rows.filter_map(|r| r.ok()).map(|t| t.to_lowercase()).collect())
+    }
+
     /// How many transcripts show `word` and kept it: never edited, or edited
     /// with the word still in. A word the user leaves alone that often is a
     /// real word of theirs, and a rule against it would do harm ("App").

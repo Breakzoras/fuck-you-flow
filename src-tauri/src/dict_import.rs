@@ -113,10 +113,28 @@ fn decode(bytes: &[u8]) -> String {
         [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
         _ => match std::str::from_utf8(bytes) {
             Ok(t) => t.to_string(),
-            // 0 is "the code page of this computer".
-            Err(_) => decode_code_page(bytes, 0),
+            Err(_) => decode_code_page(bytes, code_page_for(bytes, own_code_page())),
         },
     }
+}
+
+/// The code page a file was saved in. A Greek file opened on a computer set to
+/// a Western one is common (English Windows, Greek user), and read with that
+/// page every word turns into accented Latin. Western words never hold three
+/// such letters in a row; a Greek word nearly always does.
+fn code_page_for(bytes: &[u8], own: u32) -> u32 {
+    let greek = bytes.split(|b| *b < 0xA2).any(|run| run.len() >= 3);
+    if own == 1252 && greek { 1253 } else { own }
+}
+
+#[cfg(windows)]
+fn own_code_page() -> u32 {
+    unsafe { windows::Win32::Globalization::GetACP() }
+}
+
+#[cfg(not(windows))]
+fn own_code_page() -> u32 {
+    0
 }
 
 #[cfg(windows)]
@@ -220,18 +238,26 @@ const WRONG_KEYS: &[&str] = &["wrong", "from", "sources", "source", "original", 
 const RIGHT_KEYS: &[&str] = &["correct", "to", "replacement", "replacewith", "replace", "corrected", "with", "output", "σωστό"];
 const WORD_KEYS: &[&str] = &["term", "word", "phrase", "text", "name", "value", "vocabulary", "words", "λέξη"];
 
+/// What an app may say about an entry, in a JSON field or a CSV column.
+const SNIPPET_FLAGS: &[&str] = &["issnippet", "snippet"];
+const OFF_FLAGS: &[&str] = &["isdeleted", "deleted", "disabled"];
+const CASE_FLAGS: &[&str] = &["casesensitive", "matchcase"];
+const YES: &[&str] = &["1", "true", "yes", "y", "ναι"];
+const NO: &[&str] = &["0", "false", "no", "n", "όχι"];
+
 fn key_name(k: &str) -> String {
     k.chars().filter(|c| !matches!(c, ' ' | '_' | '-')).flat_map(char::to_lowercase).collect()
 }
 
 fn parse_csv(text: &str) -> Parsed {
-    let first = text.lines().next().unwrap_or("");
-    // Excel on a Greek or German Windows writes semicolons.
-    let sep = [',', ';', '\t'].into_iter().max_by_key(|s| (first.matches(*s).count(), *s == ',')).unwrap_or(',');
+    // Excel on a Greek or German Windows writes semicolons. Every line is
+    // asked: the first may be a word on its own, with no separator at all.
+    let sep = [',', ';', '\t'].into_iter().max_by_key(|s| text.lines().filter(|l| l.contains(*s)).count()).unwrap_or(',');
     let mut rows = csv_rows(text, sep);
     let mut out = Parsed::default();
     let Some(head) = rows.first().map(|r| r.iter().map(|f| key_name(f.trim())).collect::<Vec<_>>()) else { return out };
     let at = |keys: &[&str]| head.iter().position(|h| keys.contains(&h.as_str()));
+    let (snippet, off, on, case) = (at(SNIPPET_FLAGS), at(OFF_FLAGS), at(&["enabled", "active"]), at(CASE_FLAGS));
     let (mut left, mut right) = (0, 1);
     let two = at(WRONG_KEYS).or_else(|| at(WORD_KEYS)).zip(at(RIGHT_KEYS));
     let mut named = false;
@@ -248,7 +274,16 @@ fn parse_csv(text: &str) -> Parsed {
             continue;
         }
         let get = |i: usize| r.get(i).map(String::as_str).unwrap_or("");
-        match pair_or_word(get(left), get(right), false) {
+        let said = |i: Option<usize>, words: &[&str]| named && i.is_some_and(|i| words.contains(&get(i).trim().to_lowercase().as_str()));
+        if said(snippet, YES) {
+            out.snippets += 1;
+            continue;
+        }
+        if said(off, YES) || said(on, NO) {
+            out.off += 1;
+            continue;
+        }
+        match pair_or_word(get(left), get(right), said(case, YES)) {
             Some(e) => out.entries.push(e),
             None => out.unreadable += 1,
         }
@@ -309,11 +344,11 @@ fn read_item(v: &Value, out: &mut Parsed) {
     };
     let map: HashMap<String, &Value> = map.iter().map(|(k, v)| (key_name(k), v)).collect();
     let flag = |names: &[&str]| names.iter().any(|n| map.get(*n).is_some_and(|v| v.as_bool() == Some(true) || v.as_i64() == Some(1)));
-    if flag(&["issnippet"]) {
+    if flag(SNIPPET_FLAGS) {
         out.snippets += 1;
         return;
     }
-    if flag(&["isdeleted", "deleted", "disabled"]) || map.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
+    if flag(OFF_FLAGS) || map.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
         out.off += 1;
         return;
     }
@@ -332,7 +367,7 @@ fn read_item(v: &Value, out: &mut Parsed) {
     if wrong.is_empty() {
         wrong = strings(WORD_KEYS);
     }
-    let case_sensitive = flag(&["casesensitive", "matchcase"]);
+    let case_sensitive = flag(CASE_FLAGS);
     let before = out.entries.len();
     if wrong.is_empty() {
         out.entries.extend(pair_or_word("", &right, case_sensitive));
@@ -486,12 +521,18 @@ fn own_rule(r: DictionaryRule) -> DictionaryRule {
 pub fn plan(parsed: Parsed, here: &[DictionaryRule], real_word: impl Fn(&str) -> bool) -> Plan {
     let mut out = Plan { snippets: parsed.snippets, off: parsed.off, unreadable: parsed.unreadable, ..Default::default() };
     let mut known = Known::new(here);
+    // The rows of our own export lived together in one Dictionary, so they are
+    // asked against the rules here and never against each other: "WebDoc" that
+    // minds capitals and "webdoc" that does not are both kept.
+    let before = Known::new(here);
+    let mut own_seen = HashSet::new();
     // The pairs first: a word that is also the right side of a pair is already
     // covered by it.
     let (words, pairs): (Vec<Entry>, Vec<Entry>) = parsed.entries.into_iter().partition(|e| matches!(e, Entry::Word(_)));
     for entry in pairs.into_iter().chain(words) {
         // Our own export was already lived with; only another app's pairs are asked about.
         let theirs = matches!(entry, Entry::Pair { .. });
+        let own = matches!(entry, Entry::Own(_));
         let rule = match entry {
             Entry::Own(r) => {
                 if r.wrong.trim().is_empty() || r.correct.trim().is_empty() {
@@ -523,7 +564,11 @@ pub fn plan(parsed: Parsed, here: &[DictionaryRule], real_word: impl Fn(&str) ->
                 new_rule(term.clone(), term, true, true)
             }
         };
-        if let Some(ours) = known.holder(&rule) {
+        if own && !own_seen.insert((rule.wrong.clone(), rule.correct.clone(), rule.language.clone(), rule.match_mode.clone(), rule.app_scope.clone(), rule.case_sensitive, rule.enabled)) {
+            out.same += 1;
+            continue;
+        }
+        if let Some(ours) = if own { before.holder(&rule) } else { known.holder(&rule) } {
             if ours.correct.trim() == rule.correct.trim() || rule.wrong == rule.correct {
                 out.same += 1;
             } else {
@@ -545,7 +590,8 @@ pub fn plan(parsed: Parsed, here: &[DictionaryRule], real_word: impl Fn(&str) ->
 pub fn preview(db: &Db, from: &Origin) -> Result<Plan, String> {
     let parsed = read(from)?;
     let here = db.list_rules().map_err(|e| e.to_string())?;
-    Ok(plan(parsed, &here, |w| crate::learning::is_a_word_of_theirs(db, w)))
+    let texts = db.kept_texts().map_err(|e| e.to_string())?;
+    Ok(plan(parsed, &here, |w| crate::learning::is_a_word_of_theirs(&texts, w)))
 }
 
 #[cfg(test)]
@@ -571,11 +617,36 @@ mod tests {
     }
 
     #[test]
+    fn our_own_export_keeps_every_row_of_one_word() {
+        let row = |w: &str, c: &str, case: bool, lang: &str, on: bool| {
+            let mut r = ours(w, c);
+            (r.case_sensitive, r.enabled) = (case, on);
+            r.language = Some(lang.into());
+            Entry::Own(Box::new(r))
+        };
+        let file = || vec![row("webdoc", "WebDoc", false, "en", false), row("webdoc", "WebDoc", false, "en", true), row("WebDoc", "Web doc", true, "en", true), row("webdoc", "Webdoc", false, "el", true)];
+        assert_eq!(run(file(), &[]).add.len(), 4);
+        // The same row twice comes in once, and a rule that is here already wins.
+        let twice = run(file().into_iter().chain(file()).collect(), &[]);
+        assert_eq!((twice.add.len(), twice.same), (4, 4));
+        let here = run(file(), &[]).add;
+        assert_eq!(run(file(), &here).add.len(), 0);
+    }
+
+    #[test]
     fn a_csv_is_read_with_or_without_names_on_its_columns() {
         assert_eq!(csv("Zorblax\nkorvin app,KorvinApp\n"), vec![word("Zorblax"), pair("korvin app", "KorvinApp")]);
         assert_eq!(csv("original,replacement\nzor blax,Zorblax"), vec![pair("zor blax", "Zorblax")]);
         // The other way round, with a third column nobody asked for.
-        assert_eq!(csv("Replacement,Case Sensitive,Original\nZorblax,yes,zor blax"), vec![pair("zor blax", "Zorblax")]);
+        assert_eq!(
+            csv("Replacement,Case Sensitive,Original\nZorblax,yes,zor blax"),
+            vec![Entry::Pair { wrong: "zor blax".into(), correct: "Zorblax".into(), case_sensitive: true }]
+        );
+        // What is switched off or deleted there stays off here.
+        let p = parse("phrase,replacement,isDeleted,isSnippet,enabled\na1,Aa1,1,0,1\nb1,Bb1,0,true,1\nc1,Cc1,0,0,false\nd1,Dd1,0,0,1".as_bytes(), false).unwrap();
+        assert_eq!((p.entries, p.off, p.snippets), (vec![pair("d1", "Dd1")], 2, 1));
+        // The separator shows on the second line only.
+        assert_eq!(csv("Zorblax\nζορ;Zor"), vec![word("Zorblax"), pair("ζορ", "Zor")]);
         assert_eq!(csv("word\nZorblax"), vec![word("Zorblax")]);
         // A single row that happens to say "word" is a word.
         assert_eq!(csv("word"), vec![word("word")]);
@@ -592,6 +663,10 @@ mod tests {
         assert_eq!(parse(&utf16, false).unwrap().entries, vec![pair("ζορ", "Zor")]);
         #[cfg(windows)]
         assert_eq!(decode_code_page(&[0xE6, 0xEF, 0xF1], 1253), "ζορ");
+        // the same file on an English Windows, and what must stay as it was
+        assert_eq!(code_page_for(&[0xE6, 0xEF, 0xF1, b';', b'Z'], 1252), 1253);
+        assert_eq!(code_page_for(b"caf\xE9;Caf\xE9 Zorblax", 1252), 1252);
+        assert_eq!(code_page_for(&[0xE6, 0xEF, 0xF1], 1251), 1251);
     }
 
     #[test]

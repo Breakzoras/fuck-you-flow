@@ -630,10 +630,14 @@ pub fn dictionary_import_preview(state: State<'_, Arc<AppState>>, from: crate::d
 }
 
 /// Adds them. The list is read and compared again, so a rule saved while the
-/// preview was on screen still wins. Answers how many went in.
+/// preview was on screen still wins, and `shown` holds the pairs that were on
+/// it: a row the other app wrote since then has not been seen and stays out.
+/// Answers how many went in.
 #[tauri::command(async)]
-pub fn dictionary_import_apply(state: State<'_, Arc<AppState>>, from: crate::dict_import::Origin) -> R<usize> {
-    let plan = crate::dict_import::preview(&state.shared.db, &from)?;
+pub fn dictionary_import_apply(state: State<'_, Arc<AppState>>, from: crate::dict_import::Origin, shown: Vec<(String, String)>) -> R<usize> {
+    let mut plan = crate::dict_import::preview(&state.shared.db, &from)?;
+    let shown: std::collections::HashSet<_> = shown.into_iter().collect();
+    plan.add.retain(|r| shown.contains(&(r.wrong.clone(), r.correct.clone())));
     state.shared.db.add_rules(&plan.add).map_err(e)?;
     crate::app::reload_engines(&state);
     tracing::info!("import: {} rules added, {} already here, {} kept as they were", plan.add.len(), plan.same, plan.conflicts.len());

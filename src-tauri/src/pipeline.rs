@@ -677,7 +677,7 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
         while let Some(msg) = rx.recv().await {
             // The words of a dictation belong to the window behind the quick
             // history, so the list steps aside before anyone asks who has focus.
-            if matches!(msg, PipelineMsg::Hotkey(HotkeyEvent::Pressed(ChordId::PushToTalk | ChordId::HandsFree)) | PipelineMsg::Toggle) && crate::quick::is_open(&app) {
+            if matches!(msg, PipelineMsg::Hotkey(HotkeyEvent::Pressed(ChordId::PushToTalk | ChordId::HandsFree | ChordId::PasteLast)) | PipelineMsg::Toggle) && crate::quick::is_open(&app) {
                 crate::quick::dismiss(&app).await;
             }
             let local_busy = session.is_some();
@@ -747,7 +747,7 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
                     }
                     HotkeyEvent::Released(ChordId::HandsFree) => {}
                     HotkeyEvent::Pressed(ChordId::PasteLast) => {
-                        paste_last(&app, &shared, &mut idle_timer, None, None).await;
+                        paste_last(&app, &shared, &mut idle_timer, None, Into::Front).await;
                     }
                     HotkeyEvent::Released(ChordId::PasteLast) => {}
                     HotkeyEvent::Pressed(ChordId::QuickHistory) => {
@@ -792,11 +792,11 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
                         pending_part = cancel(&app, &shared, s, &mut level_task, &mut idle_timer).await.or(pending_part.take());
                     }
                 }
-                PipelineMsg::PasteLast => paste_last(&app, &shared, &mut idle_timer, None, None).await,
-                PipelineMsg::PasteHistory(id) => paste_last(&app, &shared, &mut idle_timer, Some(id), None).await,
+                PipelineMsg::PasteLast => paste_last(&app, &shared, &mut idle_timer, None, Into::Front).await,
+                PipelineMsg::PasteHistory(id) => paste_last(&app, &shared, &mut idle_timer, Some(id), Into::Front).await,
                 PipelineMsg::QuickPaste(id) => {
-                    let target = crate::quick::take_target(&app).unwrap_or_default();
-                    paste_last(&app, &shared, &mut idle_timer, Some(id), Some(target)).await;
+                    let into = crate::quick::take_target(&app).map_or(Into::Nowhere, Into::Window);
+                    paste_last(&app, &shared, &mut idle_timer, Some(id), into).await;
                 }
                 PipelineMsg::Retry => {
                     let rec = last_recovery.lock().clone();
@@ -2407,7 +2407,17 @@ fn finish_idle(shared: &Arc<Shared>, app: &tauri::AppHandle, idle_timer: &mut Op
     schedule_idle(app, shared, idle_timer, ms);
 }
 
-async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut Option<tokio::task::JoinHandle<()>>, history_id: Option<String>, into: Option<insertion::Target>) {
+/// Where a text from the history is written.
+enum Into {
+    /// The window in front now.
+    Front,
+    /// The one the quick history came up over; it has to come back first.
+    Window(insertion::Target),
+    /// It is not known any more, so the text is only copied.
+    Nowhere,
+}
+
+async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut Option<tokio::task::JoinHandle<()>>, history_id: Option<String>, into: Into) {
     // Whatever the user corrected by hand is the version they want back. The
     // row on the screen already shows the correction, so pasting the original
     // silently undoes their edit.
@@ -2435,11 +2445,12 @@ async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &m
     // The quick history says where the words go; that window has to come back
     // to the front first. Anything else goes to the window in front now.
     let (target, in_front) = tokio::task::spawn_blocking(move || match into {
-        Some(t) => {
+        Into::Window(t) => {
             let ok = insertion::window_alive(t.hwnd) && insertion::restore_focus(&t);
             (t, ok)
         }
-        None => (insertion::capture_target(), true),
+        Into::Front => (insertion::capture_target(), true),
+        Into::Nowhere => (insertion::Target::default(), false),
     })
     .await
     .unwrap_or_default();
