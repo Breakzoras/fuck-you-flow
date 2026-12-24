@@ -922,19 +922,35 @@ pub mod win {
         // opens the clipboard 1 to 3 ms after every change. A quarter of a
         // second is far more than a read takes; past it the key goes out anyway
         // and the log says so.
+        //
+        // One free moment is not enough. msrdc.exe opens it three times in a row
+        // with a millisecond in between, and a key sent in that gap finds the
+        // clipboard locked: Notepad then pastes nothing and says nothing
+        // (24 December 2026: 3 of 16 pastes lost that way, about half in another
+        // run). So the key waits until it has stayed free for `CLIPBOARD_QUIET`.
         let wait_started = Instant::now();
         let free_by = wait_started + Duration::from_millis(250);
         let mut held_by: Option<String> = None;
+        let mut quiet_since = wait_started;
+        let mut last_read = st.shared.lock().last_render;
         loop {
             let holder = unsafe { GetOpenClipboardWindow().ok().filter(|h| !h.is_invalid()) };
-            let Some(h) = holder else { break };
-            if held_by.is_none() {
+            // A read can begin and end between two looks; it still leaves its mark.
+            let read = st.shared.lock().last_render;
+            if holder.is_some() || read != last_read {
+                quiet_since = Instant::now();
+                last_read = read;
+            }
+            if let Some(h) = holder.filter(|_| held_by.is_none()) {
                 let mut pid = 0u32;
                 unsafe { GetWindowThreadProcessId(h, Some(&mut pid)); }
                 held_by = Some(process_name(pid));
             }
+            if holder.is_none() && quiet_since.elapsed() >= CLIPBOARD_QUIET {
+                break;
+            }
             if Instant::now() >= free_by {
-                tracing::warn!("clipboard still held by {} 250 ms after publishing; pressing Ctrl+V anyway", held_by.as_deref().unwrap_or("?"));
+                tracing::warn!("clipboard still busy ({}) 250 ms after publishing; pressing Ctrl+V anyway", held_by.as_deref().unwrap_or("?"));
                 break;
             }
             std::thread::sleep(Duration::from_millis(2));
@@ -1108,6 +1124,10 @@ pub mod win {
             InsertReport { outcome: InsertOutcome::PastedNoRestore, method: "paste".into(), message: None, elapsed_ms: started.elapsed().as_millis() as u64 }
         }
     }
+
+    /// How long the clipboard must stay free before Ctrl+V goes out. The gaps
+    /// between the reads of a clipboard syncer were 0 to 2 ms (24 December 2026).
+    const CLIPBOARD_QUIET: Duration = Duration::from_millis(12);
 
     /// How long to wait for the target to ask for the words before pressing
     /// Ctrl+V a second time, and after it. Chromium and Electron ask 1 to 8 ms

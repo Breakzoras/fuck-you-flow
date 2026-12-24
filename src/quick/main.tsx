@@ -17,7 +17,7 @@ const UI = {
     empty: "No dictations yet.",
     off: "History is switched off, so there is nothing to show here. It is under Settings, Privacy.",
     none: "Nothing you said matches that.",
-    choose: "choose", paste: "paste", close: "close",
+    choose: "choose", or: "or", twice: "double click", paste: "paste", close: "close",
   },
   el: {
     search: "Βρες κάτι που είπες",
@@ -25,7 +25,7 @@ const UI = {
     empty: "Δεν υπάρχουν υπαγορεύσεις ακόμα.",
     off: "Το ιστορικό είναι κλειστό, οπότε εδώ δεν φαίνεται κάτι. Ανοίγει από τις Ρυθμίσεις, Απόρρητο.",
     none: "Καμία υπαγόρευση δεν ταιριάζει.",
-    choose: "διάλεξε", paste: "γράψ' το", close: "κλείσε",
+    choose: "διάλεξε", or: "ή", twice: "διπλό κλικ", paste: "γράψ' το", close: "κλείσε",
   },
 };
 
@@ -50,7 +50,6 @@ function Quick() {
 
   const refresh = useCallback(() => {
     down.current = null;
-    window.clearTimeout(clicked.current);
     setTyped("");
     setAt(0);
     list.current?.scrollTo({ top: 0 });
@@ -77,14 +76,6 @@ function Quick() {
   }, [at, shown]);
 
   const paste = (row?: QuickRow) => { if (row) invoke("quick_paste", { id: row.id }).catch(() => {}); };
-  // A second click of a double click would land on the program behind once the
-  // list is gone, so a click waits for it before it writes.
-  const clicked = useRef(0);
-  const click = (row: QuickRow, i: number) => {
-    setAt(i);
-    window.clearTimeout(clicked.current);
-    clicked.current = window.setTimeout(() => paste(row), 300);
-  };
   const close = () => { invoke("quick_close").catch(() => {}); };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -123,14 +114,16 @@ function Quick() {
         <ul id="quick-list" ref={list} role="listbox" aria-label={t.list}>
           {shown.map((r, i) => (
             // The mouse press is kept from taking the focus out of the search box.
-            <li key={r.id} id={`q-${r.id}`} role="option" aria-selected={i === at} onMouseDown={(e) => e.preventDefault()} onClick={() => click(r, i)}>
+            // One click chooses, two write: were one enough, the second click of a
+            // double one would land in the program behind.
+            <li key={r.id} id={`q-${r.id}`} role="option" aria-selected={i === at} onMouseDown={(e) => e.preventDefault()} onClick={() => setAt(i)} onDoubleClick={() => paste(r)}>
               <div className="text">{r.text}</div>
               <div className="meta">{when(r.created_at)}{r.app ? ` · ${r.app}` : ""}</div>
             </li>
           ))}
         </ul>
       )}
-      <div className="keys"><b>↑ ↓</b> {t.choose} &nbsp; <b>Enter</b> {t.paste} &nbsp; <b>Esc</b> {t.close}</div>
+      <div className="keys"><b>↑ ↓</b> {t.choose} &nbsp; <b>Enter</b> {t.or} <b>{t.twice}</b> {t.paste} &nbsp; <b>Esc</b> {t.close}</div>
     </div>
   );
 }

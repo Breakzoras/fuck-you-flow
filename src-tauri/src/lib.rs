@@ -143,6 +143,13 @@ pub fn run() {
     }));
 
     let built = tauri::Builder::default()
+        // The window library asks Windows for raw keyboard input whenever one of
+        // our windows is in front, and for as long as that lasts the keyboard
+        // hook goes deaf at random. The shortcut that brought the quick history
+        // up then could not close it, and the keys let go meanwhile counted as
+        // held, so the next Shift alone opened it again (24 December 2026: 5 to
+        // 11 of 12 presses heard). Nothing here uses that raw input.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
