@@ -1,4 +1,18 @@
-; Extra steps for the Tauri NSIS installer (bundle.windows.nsis.installerHooks).
+﻿; Extra steps for the Tauri NSIS installer (bundle.windows.nsis.installerHooks).
+
+; Sets $2 to the file's name when it exists and cannot be written yet.
+!macro FYF_CHECK_HELD file
+  ${If} $2 == ""
+  ${AndIf} ${FileExists} "$INSTDIR\${file}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${file}" a
+    ${If} ${Errors}
+      StrCpy $2 "${file}"
+    ${Else}
+      FileClose $0
+    ${EndIf}
+  ${EndIf}
+!macroend
 
 ; Builds from before 10 September 2026 run as lalia.exe. The installer's own
 ; "is the app running" check looks only for fuckyouflow.exe, so an old lalia.exe
@@ -37,6 +51,40 @@
     StrCpy $1 0
     Goto fyf_check_old
   fyf_old_gone:
+
+  ; The template closes the running program, sleeps half a second and writes.
+  ; On a busy machine Windows still held the old file then: a silent install
+  ; skipped it, said it had worked, and left the old version in place
+  ; (24 December 2026). So the program is closed here, by the template's own
+  ; macro and with its own question, and nothing is written until the files
+  ; that were running are free. The template's check afterwards finds nothing.
+  Push $2
+  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  StrCpy $1 0
+  ${Do}
+    StrCpy $2 ""
+    !insertmacro FYF_CHECK_HELD "${MAINBINARYNAME}.exe"
+    !insertmacro FYF_CHECK_HELD "bundled\engine-vulkan\whisper-server.exe"
+    !insertmacro FYF_CHECK_HELD "bundled\engine-vulkan\whisper.dll"
+    !insertmacro FYF_CHECK_HELD "bundled\engine-vulkan\ggml-vulkan.dll"
+    ${If} $2 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${If} $1 >= 300
+      ; Thirty seconds. Stop before anything is written: a whole old version
+      ; is better than half of each. A silent install ends with an error code.
+      StrCpy $0 "Windows is still using a file of the old version, so it cannot be replaced yet:$\r$\n$2$\r$\n$\r$\nPress Retry in a moment. Cancel keeps the old version as it is."
+      ${If} $LANGUAGE == 1032
+        StrCpy $0 "Τα Windows χρησιμοποιούν ακόμα ένα αρχείο της παλιάς έκδοσης και δεν μπορεί να αλλάξει:$\r$\n$2$\r$\n$\r$\nΠάτησε Επανάληψη σε λίγο. Με Άκυρο μένει η παλιά έκδοση όπως είναι."
+      ${EndIf}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$0" /SD IDCANCEL IDRETRY +2
+      Abort
+      StrCpy $1 0
+    ${EndIf}
+    IntOp $1 $1 + 1
+    Sleep 100
+  ${Loop}
+  Pop $2
   Pop $1
   Pop $0
 !macroend
