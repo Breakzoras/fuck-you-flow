@@ -1,11 +1,11 @@
 {
-  "version": "0.9.25",
-  "notes": "Play kept recordings from History, music turns down while you speak and new voice commands send chat messages and write lists.",
-  "pub_date": "2026-12-14T15:26:41Z",
+  "version": "0.9.26",
+  "notes": "Bring in your words from other dictation apps, find anything you said with one shortcut and wait less for the text.",
+  "pub_date": "2026-12-24T17:05:27Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamg2V3NaMVdzUW1uaEROMEFZcFRna0JRR3lUUTJRMVN1WGwwTUlrWHZCNE0vTzQyZ2pUK3JGZloxVVdlV1EvRjB6OHNWNldpaVFqVEh4dmNCeG40SFpzQTIrL2NicmdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjU0Njg2CWZpbGU6RnVjayBZb3UgRmxvd18wLjkuMjVfeDY0LXNldHVwLmV4ZQpiMnVTcExEUnhGVDBuZ3VBMFpFUHZ0QlpVYno0OXZMWGZQeWpTU1ZTUm9KMUVvOUwxeTROQUdXOGtkU1g1RU5XcUh6dG1qTGdEUUpWQitjNTlRa0lEdz09Cg==",
-      "url": "https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.25/Fuck.You.Flow.Update.0.9.25.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTamg2V3NaMVdzUXBFaVJhWnNRK0N2NUx3dnc4Ykp2ZU1FSm1SV05iYnlaWHdHT0Jpckl3ZWlrV0xoS1FGemgvUUZueExCYlVFUENsbkk1MnR5WEtiTkN6K2ZGRzhWeUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTMxNTM4CWZpbGU6RnVjayBZb3UgRmxvd18wLjkuMjZfeDY0LXNldHVwLmV4ZQpDUTVJakUvS2JHamxEN1M1RWVEMXlrdjVnWEM1d1hESWRQZnBRY2xCTFhSOHdGbzZsSVprVzAxRmMzSlQ0dzIvaDlNZzdBMEdCNlFFMXJMR0RGV0lCZz09Cg==",
+      "url": "https://github.com/Breakzoras/fuck-you-flow/releases/download/v0.9.26/Fuck.You.Flow.Update.0.9.26.exe"
     }
   }
 }
