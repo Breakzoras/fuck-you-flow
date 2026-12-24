@@ -477,7 +477,7 @@ fn pitch_mark_fits(body: &str) -> bool {
     // With their accents: "που" (that) and "ποτέ" (never) are in most
     // statements, "πού" and "πότε" ask.
     const QUESTION_WORDS: &[&str] = &[
-        "τι", "τί", "πώς", "πού", "πότε", "ποιος", "ποια", "ποιο", "ποιοι", "ποιες", "ποιον", "ποιου", "ποιων", "ποιανού", "ποιανής", "γιατί", "μήπως",
+        "τι", "τί", "πώς", "πού", "πότε", "ποιος", "ποια", "ποιο", "ποιοι", "ποιες", "ποιον", "ποιου", "ποιων", "ποιανού", "ποιανής", "μήπως",
         "έχεις", "έχετε", "μπορείς",
     ];
     fn plain(w: &str) -> String {
@@ -486,7 +486,9 @@ fn pitch_mark_fits(body: &str) -> bool {
     let sentences: Vec<&str> = body.split(|c: char| matches!(c, '.' | '!' | '?' | ';')).map(str::trim).filter(|x| !x.is_empty()).collect();
     let Some(last) = sentences.last() else { return false };
     let words: Vec<String> = last.split_whitespace().map(plain).filter(|w| !w.is_empty()).collect();
-    (sentences.len() == 1 && words.len() <= 8) || words.iter().any(|w| QUESTION_WORDS.contains(&w.as_str()))
+    (sentences.len() == 1 && words.len() <= 8)
+        || words.iter().any(|w| QUESTION_WORDS.contains(&w.as_str()))
+        || crate::cleanup::questions::why_can_ask(&words)
 }
 
 #[derive(Default)]
@@ -2694,6 +2696,23 @@ mod tests {
         // From 14 October 2026 a long piece needs a question word as well:
         // the voice alone was wrong two times in three (`pitch_mark_fits`).
         assert_eq!(apply_intonation("Δεν σου αρέσει το φαγητό εδώ, θέλεις να πάμε κάπου αλλού.", q, true), "Δεν σου αρέσει το φαγητό εδώ, θέλεις να πάμε κάπου αλλού.");
+    }
+
+    /// 24 December 2026: a γιατί in the middle of a long statement gives a
+    /// reason, and a rising voice at its end asks nothing.
+    #[test]
+    fn a_rising_voice_after_a_reason_adds_no_mark() {
+        let q = Some((12.0, 3.0));
+        for s in [
+            "Θέλω να βάψουμε τον τοίχο πριν από τις γιορτές γιατί έρχονται οι συγγενείς από το χωριό.",
+            "Αυτή είναι μεγάλη δουλειά και τη ζητάω τώρα γιατί έχει να κάνει με όλο το σπίτι.",
+        ] {
+            assert_eq!(apply_intonation(s, q, true), s, "{s}");
+        }
+        assert_eq!(apply_intonation("Στο δεύτερο δωμάτιο που είδαμε χθες, γιατί έβαλες μπλε κουρτίνες.", q, true), "Στο δεύτερο δωμάτιο που είδαμε χθες, γιατί έβαλες μπλε κουρτίνες;");
+        assert_eq!(apply_intonation("Πήραν καινούργιο φορτηγό πριν από έναν μήνα και γιατί νοικιάζουν δεύτερο.", q, true), "Πήραν καινούργιο φορτηγό πριν από έναν μήνα και γιατί νοικιάζουν δεύτερο;");
+        assert_eq!(apply_intonation("Εσύ γιατί δεν ήρθες μαζί μας στην εκδρομή το Σάββατο.", q, true), "Εσύ γιατί δεν ήρθες μαζί μας στην εκδρομή το Σάββατο;");
+        assert_eq!(apply_intonation("Δεν πουλάει πια καθόλου το μαγαζί στη γωνία, αλλά όλοι ρωτάνε γιατί.", q, true), "Δεν πουλάει πια καθόλου το μαγαζί στη γωνία, αλλά όλοι ρωτάνε γιατί;");
     }
 
     #[test]

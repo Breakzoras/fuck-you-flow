@@ -69,6 +69,12 @@ const OWN_OPINION_EL: &[&str] = &["νομίζω", "πιστεύω", "θεωρώ"
 /// does not guess at it. "απλά" is left out: it also sits in real questions
 /// ("Γιατί δεν το κάνεις απλά;").
 const HEDGES_EL: &[&str] = &["μάλλον", "πιθανότατα", "πιθανώς", "προφανώς", "πρακτικά", "ουσιαστικά"];
+/// 24 December 2026: more words further into a γιατί sentence that make it
+/// "because": "φαντάζομαι" guesses at a reason, and "οπότε" draws a conclusion
+/// from one ("Γιατί είναι άδειο, οπότε χωράει κι άλλο."). A question word
+/// after "οπότε" asks on its own, so the mark stays.
+const GUESS_EL: &str = "φαντάζομαι";
+const CONCLUSION_EL: &str = "οπότε";
 /// Hedges that grade an adjective right after a copula ("Γιατί είναι
 /// πρακτικά αδύνατο;"), where they say nothing about the speaker.
 const DEGREE_HEDGES_EL: &[&str] = &["πρακτικά", "ουσιαστικά"];
@@ -87,8 +93,24 @@ const UNKNOWING_EL: &[&[&str]] = &[
 /// Words that may close such an end: a vocative or a softener ("δεν ξέρω ρε φίλε").
 const TRAILERS_EL: &[&str] = &["ρε", "βρε", "φίλε", "μπρο", "μαλάκα", "εγώ", "ακόμα", "καθόλου", "αλήθεια", "ειλικρινά", "πραγματικά"];
 /// "Ξέρεις τι," with a comma after it opens what follows, as "you know what,"
-/// does, and asks nothing.
-const KNOW_WHAT_EL: &[&[&str]] = &[&["ξέρεις", "τι"], &["ξέρετε", "τι"]];
+/// does, and asks nothing. 24 December 2026: so do "Τι ξέρω," (a shrug, "what
+/// do I know") and "Τι θέλω να πω," ("what I mean is"). The rest decides.
+const KNOW_WHAT_EL: &[&[&str]] = &[
+    &["ξέρεις", "τι"], &["ξέρετε", "τι"], &["τι", "ξέρω"], &["τι", "ξέρω", "εγώ"], &["τι", "θέλω", "να", "πω"],
+    &["τι", "θέλω", "να", "πω", "με", "αυτό"], &["τι", "θέλω", "να", "πω", "μ'", "αυτό"], &["τι", "εννοώ"], &["τι", "εννοώ", "με", "αυτό"],
+];
+/// The same openers with no comma: "Τι θέλω να πω είναι ότι ..." states.
+const I_MEAN_IS_EL: &[&[&str]] = &[&["τι", "θέλω", "να", "πω", "είναι"], &["τι", "εννοώ", "είναι"]];
+/// 24 December 2026: the listener is told that something is not understood
+/// ("Γιατί άλλαξε το χρώμα, δεν το καταλαβαίνω."). As the last part of a
+/// sentence it is a statement, and the question in front of it takes the mark.
+const PUZZLED_EL: &[&[&str]] = &[
+    &["δεν", "καταλαβαίνω"], &["δεν", "το", "καταλαβαίνω"], &["δεν", "σε", "καταλαβαίνω"], &["δεν", "σε", "πιάνω"], &["δεν", "κατάλαβα"],
+    &["δεν", "το", "κατάλαβα"], &["δεν", "έχω", "καταλάβει"], &["δεν", "το", "έχω", "καταλάβει"], &["δεν", "μπορώ", "να", "καταλάβω"],
+    &["δεν", "μπορώ", "να", "το", "καταλάβω"], &["δεν", "μπορώ", "να", "σε", "καταλάβω"],
+];
+/// Words that may follow one of them and change nothing.
+const PUZZLED_TRAILERS_EL: &[&str] = &["αυτό", "εδώ", "πέρα", "τώρα", "τίποτα"];
 /// Words in -ω that are not verbs, so they never make a first-person present.
 const NOT_VERBS_IN_OMEGA_EL: &[&str] = &["πάνω", "κάτω", "έξω", "μέσω", "πίσω", "ίσω", "εγώ", "εδώ"];
 /// Answer words that, in front of γιατί, make it "because": "Όχι, γιατί θέλω
@@ -149,12 +171,18 @@ fn opens_with_order(part: &str) -> bool {
     while skip < 2 && skip + 1 < all.len() && OPENERS_EL.contains(&all[skip].as_str()) {
         skip += 1;
     }
-    let w = &all[skip..];
+    let mut w = &all[skip..];
+    // "για πες μου", "για δείξε": this για only softens the order after it
+    if w.first().is_some_and(|f| f == "για") && w.get(1).is_some_and(|n| ORDERS_EL.contains(&n.as_str())) {
+        w = &w[1..];
+    }
     let Some(first) = w.first() else { return false };
     if ORDERS_EL.contains(&first.as_str()) {
         return true;
     }
-    if w.len() == 1 && ORDERS_ALONE_EL.contains(&first.as_str()) {
+    // alone, or with nothing but pronouns after it ("άνοιξε το μου"): the past
+    // of the verb never ends on them
+    if ORDERS_ALONE_EL.contains(&first.as_str()) && w[1..].iter().all(|t| AFTER_ORDER_EL.contains(&t.as_str())) {
         return true;
     }
     // A verb with a second accent carries the pronoun after it: "άνοιξέ μου",
@@ -175,14 +203,41 @@ fn order_not_question(sentence: &str) -> Option<String> {
             if !opens_with_order(tail) {
                 return None;
             }
-            if is_question_so_far(head) && !opens_with_order(head) {
-                Some(format!("{}; {}.", head.trim_end(), tail.trim()))
+            // "Πώς μπαίνει, δεν ξέρω, βρες τρόπο.": reported, so nothing asks
+            if is_question_so_far(head) && !opens_with_order(head) && !reported_by_its_end(head) {
+                Some(format!("{} {}.", with_mark_in_place(head), tail.trim()))
             } else {
                 Some(format!("{body}."))
             }
         }
         None => opens_with_order(body).then(|| format!("{body}.")),
     }
+}
+
+/// True when `part` only tells the listener that something is not understood
+/// ("δεν σε πιάνω", "δεν το καταλαβαίνω αυτό ρε φίλε").
+fn puzzled(part: &str) -> bool {
+    let all = words(part);
+    let w = skip_openers(&all);
+    PUZZLED_EL.iter().any(|p| {
+        starts_with_phrase(w, p) && w[p.len()..].iter().all(|t| PUZZLED_TRAILERS_EL.contains(&t.as_str()) || TRAILERS_EL.contains(&t.as_str()))
+    })
+}
+
+/// A Greek question by its words, `body` without its end mark, with the ";" on
+/// the part that asks. When its last part is an order or says that something
+/// is not understood, the mark goes in front of that part: "Γιατί άλλαξε το
+/// χρώμα, δεν το καταλαβαίνω" reads "Γιατί άλλαξε το χρώμα; δεν το
+/// καταλαβαίνω." (capitals come later).
+fn with_mark_in_place(body: &str) -> String {
+    let body = body.trim_end_matches(|c: char| c == ',' || c.is_whitespace());
+    if let Some(at) = body.rfind(',') {
+        let (head, tail) = (&body[..at], &body[at + 1..]);
+        if puzzled(tail) && is_question_so_far(head) {
+            return format!("{} {}.", with_mark_in_place(head), tail.trim());
+        }
+    }
+    order_not_question(body).unwrap_or_else(|| format!("{body};"))
 }
 
 // ---------- English ----------
@@ -205,7 +260,9 @@ const BLOCK_FRAMES_EN: &[&[&str]] = &[
 
 /// Spoken punctuation for the cases wording cannot decide: "ερωτηματικό" or
 /// "question mark" at the end of a sentence becomes the mark, and the word
-/// disappears. Same for "θαυμαστικό" / "exclamation mark".
+/// disappears. Same for "θαυμαστικό" / "exclamation mark". Inside a sentence
+/// that goes on, behind an article and an adjective, it is a noun and stays
+/// ("ένα μεγάλο ερωτηματικό και δίπλα ένα βέλος", 24 December 2026).
 pub fn spoken_marks(text: &str) -> String {
     static SPOKEN: once_cell::sync::Lazy<fancy_regex::Regex> = once_cell::sync::Lazy::new(|| {
         // After an article ("το ερωτηματικό", "a question mark") the word is a
@@ -215,6 +272,15 @@ pub fn spoken_marks(text: &str) -> String {
     let greek = looks_greek(text);
     super::replace_all_or_keep(&SPOKEN, text, |caps: &fancy_regex::Captures<'_, str>| {
         let word = caps.get(1).map(|m| m.as_str().to_lowercase()).unwrap_or_default();
+        if let (Some(all), Some(noun)) = (caps.get(0), caps.get(1)) {
+            let goes_on = all.end() == noun.end() && text[all.end()..].trim_start().chars().next().is_some_and(|c| c.is_lowercase());
+            let before = words(&text[..noun.start()]);
+            let described = matches!(before.as_slice(), [.., article, adjective]
+                if matches!(article.as_str(), "ένα" | "το" | "στο" | "του") && adjective.ends_with(['ο', 'ό']));
+            if goes_on && described {
+                return all.as_str().to_string();
+            }
+        }
         if word.starts_with("θαυμ") || word.starts_with("exclam") {
             "!".to_string()
         } else if greek || word.starts_with("ερωτ") {
@@ -572,6 +638,13 @@ fn greek_question(all: &[String], ends_with_bang: bool) -> bool {
     if SHRUG_OPENERS_EL.iter().any(|p| starts_with_phrase(w, p) && w.len() > p.len()) {
         return false;
     }
+    // G23: "Τι θέλω να πω είναι ότι ..." and "Τι ξέρω ποιο θα διαλέξει ..."
+    if I_MEAN_IS_EL.iter().any(|p| starts_with_phrase(w, p)) {
+        return false;
+    }
+    if starts_with_phrase(w, &["τι", "ξέρω"]) && w.get(2).is_some_and(|n| n == "αν" || WH_EL.contains(&n.as_str())) {
+        return false;
+    }
     // G1, G2, G3: question word first, or after a preposition
     let wh_at = if WH_EL.contains(&first.as_str()) {
         Some(0)
@@ -639,6 +712,10 @@ fn because_after_why(rest: &[String], after_and: bool, hedge_counts: bool) -> bo
     if rest.get(k).is_some_and(|n| BECAUSE_NEXT_EL.contains(&n.as_str())) {
         return true;
     }
+    // "Γιατί κάτι μου λέει ότι ..." tells a hunch
+    if starts_with_phrase(rest, &["κάτι", "μου", "λέει"]) {
+        return true;
+    }
     let mut v = 0;
     while v < 2 && rest.get(v).is_some_and(|p| OBJECT_PRONOUNS_EL.contains(&p.as_str())) {
         v += 1;
@@ -678,7 +755,31 @@ fn because_after_why(rest: &[String], after_and: bool, hedge_counts: bool) -> bo
     let hedged = rest.iter().enumerate().skip(1).any(|(i, t)| {
         HEDGES_EL.contains(&t.as_str()) && !(DEGREE_HEDGES_EL.contains(&t.as_str()) && COPULAS_EL.contains(&rest[i - 1].as_str()))
     });
-    hedge_counts && hedged && !verb_slot(rest).is_some_and(second_person)
+    let guessed = rest.iter().skip(1).any(|t| t == GUESS_EL);
+    let concluded = rest
+        .iter()
+        .skip(1)
+        .position(|t| t == CONCLUSION_EL)
+        .is_some_and(|at| !rest[at + 2..].iter().any(|t| WH_EL.contains(&t.as_str())));
+    hedge_counts && (hedged || guessed || concluded) && !verb_slot(rest).is_some_and(second_person)
+}
+
+/// For the voice: true when a γιατί among `words` (lower case, no marks) can
+/// ask. One of the first three words can ("Εσύ γιατί δεν ήρθες"), and so can
+/// the last word, one behind "και", and one with a να or a second-person verb
+/// after it ("Στο δεύτερο σχέδιο, γιατί έβαλες μπλε"). Any other γιατί further
+/// in gives the reason. Checked on the 36 long sentences of the history that
+/// ended on ";" with no other question word (24 December 2026): 9 keep the
+/// mark and 27 lose it, and only two of those 27 can be read as questions.
+pub fn why_can_ask(words: &[String]) -> bool {
+    words.iter().enumerate().any(|(i, w)| {
+        w == "γιατί"
+            && (i <= 2
+                || i + 1 == words.len()
+                || words[i - 1] == "και"
+                || words[i + 1] == "να"
+                || verb_slot(&words[i + 1..]).is_some_and(second_person))
+    })
 }
 
 /// G19 for the voice: true when the last sentence of `text` opens with a
@@ -829,7 +930,11 @@ fn question_form(sentence: &str) -> String {
     // counted 29 October 2026). Which words make it a question still follows
     // the majority.
     let mark = if trimmed.chars().any(super::deterministic::is_greek_letter) { ';' } else { '?' };
-    let body = trimmed.trim_end_matches(|c: char| matches!(c, '.' | '!' | '?' | ';' | '…'));
+    // A dictation cut off on a comma gave ",;" (24 December 2026).
+    let body = trimmed.trim_end_matches(|c: char| matches!(c, '.' | '!' | '?' | ';' | '…' | ',') || c.is_whitespace());
+    if greek {
+        return format!("{}{trailing_ws}", with_mark_in_place(body));
+    }
     format!("{body}{mark}{trailing_ws}")
 }
 
@@ -849,6 +954,82 @@ mod tests {
         // the question in front of the order keeps its mark
         assert_eq!(mark_questions("Τι άλλο μένει, πες;"), "Τι άλλο μένει; πες.");
         assert_eq!(mark_questions("Πού είναι τα κουτιά, δείξ' τα μου;"), "Πού είναι τα κουτιά; δείξ' τα μου.");
+    }
+
+    /// 24 December 2026: the mark this step adds itself goes in front of an
+    /// order at the end, as it already did for a mark the engine wrote.
+    #[test]
+    fn an_added_mark_stays_in_front_of_an_order() {
+        assert_eq!(q("Πού είναι τα κουτιά, δείξε μου."), "Πού είναι τα κουτιά; δείξε μου.");
+        assert_eq!(q("Πού είναι το κλειδί, άνοιξε το μου."), "Πού είναι το κλειδί; άνοιξε το μου.");
+        assert_eq!(q("Πόσα έμειναν τελικά, για πες."), "Πόσα έμειναν τελικά; για πες.");
+        // reported, and then an order: nothing asks
+        assert_eq!(q("Πώς μπαίνει η βίδα, δεν ξέρω, βρες τρόπο."), "Πώς μπαίνει η βίδα, δεν ξέρω, βρες τρόπο.");
+        // a past tense that looks like an order asks nothing of the listener
+        assert_eq!(q("Τι έγινε χθες, άνοιξε το μαγαζί."), "Τι έγινε χθες, άνοιξε το μαγαζί;");
+        // two questions keep one mark at the end
+        assert_eq!(q("Πού πάει το λεωφορείο, πού σταματάει."), "Πού πάει το λεωφορείο, πού σταματάει;");
+    }
+
+    #[test]
+    fn an_added_mark_stays_in_front_of_i_do_not_understand() {
+        assert_eq!(q("Γιατί άλλαξε το χρώμα, δεν το καταλαβαίνω."), "Γιατί άλλαξε το χρώμα; δεν το καταλαβαίνω.");
+        assert_eq!(q("Τι εννοείς με το μπλε, δεν σε πιάνω ρε φίλε."), "Τι εννοείς με το μπλε; δεν σε πιάνω ρε φίλε.");
+        assert_eq!(
+            q("Ποιο κουτί λες, δεν σε καταλαβαίνω, δείξε μου."),
+            "Ποιο κουτί λες; δεν σε καταλαβαίνω. δείξε μου."
+        );
+        // more than that after it: the sentence stays as it was
+        assert_eq!(q("Τι λέει εδώ, δεν καταλαβαίνω τα γράμματα του γιατρού."), "Τι λέει εδώ, δεν καταλαβαίνω τα γράμματα του γιατρού;");
+    }
+
+    #[test]
+    fn a_dictation_that_stops_on_a_comma_gets_a_clean_mark() {
+        assert_eq!(q("Τι άλλο έμεινε από τη λίστα,"), "Τι άλλο έμεινε από τη λίστα;");
+        assert_eq!(q("Τι άλλο έμεινε, φέρ' το,"), "Τι άλλο έμεινε; φέρ' το.");
+        assert_eq!(q("Πήραμε ψωμί, γάλα,"), "Πήραμε ψωμί, γάλα,");
+    }
+
+    /// G23: invented sentences of the shapes found on 24 December 2026.
+    #[test]
+    fn a_shrug_or_i_mean_opener_leaves_a_statement() {
+        for s in [
+            "Τι ξέρω, έτσι μου φαίνεται καλύτερο.",
+            "Τι ξέρω εγώ, μπορεί να βρέξει αύριο.",
+            "Τι ξέρω ποιο χρώμα θα διαλέξουν, αλλά σίγουρα όχι αυτό.",
+            "Τι θέλω να πω, η αυλή είναι μικρή για τόσα τραπέζια.",
+            "Τι θέλω να πω είναι ότι η αυλή είναι μικρή.",
+            "Τι εννοώ, το τραπέζι χωράει έξι άτομα.",
+        ] {
+            assert_eq!(q(s), s, "{s}");
+        }
+        assert_eq!(q("Τι ξέρω."), "Τι ξέρω;");
+        assert_eq!(q("Τι ξέρω για αυτόν τον προμηθευτή."), "Τι ξέρω για αυτόν τον προμηθευτή;");
+        assert_eq!(q("Τι θέλω να πω με αυτό."), "Τι θέλω να πω με αυτό;");
+        assert_eq!(q("Τι ξέρω, πώς θα το ανεβάσουμε στον τρίτο."), "Τι ξέρω, πώς θα το ανεβάσουμε στον τρίτο;");
+    }
+
+    #[test]
+    fn greek_because_with_a_hunch_a_guess_or_a_conclusion() {
+        for s in [
+            "Γιατί κάτι μου λέει ότι θα αργήσουν τα έπιπλα.",
+            "Γιατί το συνεργείο έρχεται τον Μάρτιο, φαντάζομαι.",
+            "Γιατί είναι άδειο το ράφι, οπότε χωράνε κι άλλα βιβλία.",
+        ] {
+            assert_eq!(q(s), s, "{s}");
+        }
+        assert_eq!(q("Γιατί έκλεισε το μαγαζί, οπότε πού θα πάμε."), "Γιατί έκλεισε το μαγαζί, οπότε πού θα πάμε;");
+        // a mark the engine wrote stays
+        assert_eq!(q("Γιατί έφυγε νωρίς, φαντάζομαι;"), "Γιατί έφυγε νωρίς, φαντάζομαι;");
+    }
+
+    #[test]
+    fn a_question_mark_that_is_a_thing_stays_a_word() {
+        let s = "Βάλε ένα μεγάλο ερωτηματικό και δίπλα ένα βέλος.";
+        assert_eq!(spoken_marks(s), s);
+        // spoken as a mark, also after a noun in -ο
+        assert_eq!(spoken_marks("Πάμε στο σχολείο ερωτηματικό."), "Πάμε στο σχολείο;");
+        assert_eq!(spoken_marks("Θα το φέρεις ερωτηματικό και μετά φεύγουμε."), "Θα το φέρεις; και μετά φεύγουμε.");
     }
 
     /// G22: invented sentences of the shape found on 11 December 2026.
