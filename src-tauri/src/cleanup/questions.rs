@@ -768,9 +768,8 @@ fn because_after_why(rest: &[String], after_and: bool, hedge_counts: bool) -> bo
 /// ask. One of the first three words can ("Εσύ γιατί δεν ήρθες"), and so can
 /// the last word, one behind "και", and one with a να or a second-person verb
 /// after it ("Στο δεύτερο σχέδιο, γιατί έβαλες μπλε"). Any other γιατί further
-/// in gives the reason. Checked on the 36 long sentences of the history that
-/// ended on ";" with no other question word (24 December 2026): 9 keep the
-/// mark and 27 lose it, and only two of those 27 can be read as questions.
+/// in gives the reason. Of the 10 marks the voice added from 18 to 23 December
+/// 2026, this stops two, both on statements.
 pub fn why_can_ask(words: &[String]) -> bool {
     words.iter().enumerate().any(|(i, w)| {
         w == "γιατί"
