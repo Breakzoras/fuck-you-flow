@@ -611,6 +611,19 @@ pub fn is_silent(samples: &[f32]) -> bool {
     samples.chunks(frame).all(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len().max(1) as f32).sqrt() <= SILENCE_RMS)
 }
 
+/// RMS of a 20 ms frame that a voice near the microphone passes and the hum of
+/// a room does not. Three times the silence gate.
+const LOUD_RMS: f32 = 0.01;
+
+/// How many milliseconds of a WAV made by `encode_wav` are as loud as somebody
+/// speaking. Zero when it cannot be read.
+pub fn loud_ms(wav: &[u8]) -> usize {
+    let Ok(mut reader) = hound::WavReader::new(std::io::Cursor::new(wav)) else { return 0 };
+    let samples: Vec<f32> = reader.samples::<i16>().filter_map(|s| s.ok()).map(|s| s as f32 / 32768.0).collect();
+    let frame = (TARGET_RATE / 50) as usize;
+    samples.chunks(frame).filter(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt() > LOUD_RMS).count() * 20
+}
+
 /// Centre of the quietest window of `win` samples inside `samples` (RMS over
 /// 20 ms frames). Used to split a long breathless stretch between two words.
 pub fn quietest_point(samples: &[f32], win: usize) -> usize {

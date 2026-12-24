@@ -557,6 +557,39 @@ fn join_prompt(hints: Option<String>, previous: &str) -> Option<String> {
     }
 }
 
+/// The least loud speech (`audio::loud_ms`) in a piece for a phantom line to
+/// be doubted. A piece of near silence gives one too, and there it is right to
+/// drop it.
+const PHANTOM_LOUD_MS: usize = 1000;
+
+/// One request to the engine, and a second one when the answer is only a
+/// phantom line (`HALLUCINATIONS`) although somebody clearly spoke. On 18
+/// December 2026 a whole sentence of seven seconds came back as a subtitle
+/// credit and was dropped as silence. The second request goes without the
+/// engine's own voice filter; the same audio then gave its words.
+async fn hear_piece<F, Fut>(language: &LanguageModeSetting, req: TranscriptionRequest, label: &str, ask: F) -> Result<crate::asr::TranscriptionResult, crate::asr::AsrError>
+where
+    F: Fn(TranscriptionRequest) -> Fut,
+    Fut: std::future::Future<Output = Result<crate::asr::TranscriptionResult, crate::asr::AsrError>>,
+{
+    let first = transcribe_in_chosen_languages(language, req.clone(), label, &ask).await?;
+    if !is_hallucination(&first.text) {
+        return Ok(first);
+    }
+    let loud_ms = crate::audio::loud_ms(&req.wav);
+    if loud_ms < PHANTOM_LOUD_MS {
+        return Ok(first);
+    }
+    tracing::warn!("{label}: a phantom line for {loud_ms} ms of loud speech; hearing it once more");
+    match transcribe_in_chosen_languages(language, TranscriptionRequest { vad: false, ..req }, label, &ask).await {
+        Ok(mut again) if keep_quiet_tail(&again.text, again.no_speech_prob) => {
+            again.inference_ms += first.inference_ms;
+            Ok(again)
+        }
+        _ => Ok(first),
+    }
+}
+
 /// Sends one finished segment to the engine in the background. Silence-only
 /// segments are dropped without a request.
 ///
@@ -587,13 +620,13 @@ fn dispatch_segment(shared: &Arc<Shared>, seg: &Arc<Mutex<Segmenter>>, samples: 
     let engine_on_cpu = engine.info().backend == "cpu";
     let handle = tokio::spawn(async move {
         let label = format!("segment {n}");
-        let mut r = transcribe_in_chosen_languages(&language, req.clone(), &label, |q| engine.transcribe(q)).await;
+        let mut r = hear_piece(&language, req.clone(), &label, |q| engine.transcribe(q)).await;
         // One more try for this piece alone. A stumble of the engine used to
         // send the whole recording again; a wrong language would only repeat.
         if let Err(e) = &r {
             if !matches!(e, crate::asr::AsrError::LanguageMismatch) {
                 tracing::warn!("segment {n} failed ({e}); trying it once more");
-                r = transcribe_in_chosen_languages(&language, req, &label, |q| engine.transcribe(q)).await;
+                r = hear_piece(&language, req, &label, |q| engine.transcribe(q)).await;
             }
         }
         match &r {
@@ -623,11 +656,7 @@ fn dispatch_segment(shared: &Arc<Shared>, seg: &Arc<Mutex<Segmenter>>, samples: 
 
 /// Whisper hallucinations on silence, seen in the wild. If the whole transcript
 /// is one of these, treat it as no speech.
-const HALLUCINATIONS: &[&str] = &[
-    "υπότιτλοι authorwave",
-    "υπότιτλοι authorwave.",
-    "subtitles by the amara.org community",
-];
+const HALLUCINATIONS: &[&str] = &["υπότιτλοι authorwave", "υποτιτλοι authorwave", "subtitles by the amara.org community"];
 
 pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<PipelineMsg>) {
     tauri::async_runtime::spawn(async move {
@@ -1427,8 +1456,9 @@ fn schedule_idle(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut 
 }
 
 fn is_hallucination(text: &str) -> bool {
-    let t = text.trim().to_lowercase();
-    HALLUCINATIONS.iter().any(|h| t == *h)
+    let t = text.to_lowercase();
+    let t = t.trim_matches(|c: char| c.is_whitespace() || matches!(c, '.' | '?' | ';' | '!' | ','));
+    HALLUCINATIONS.contains(&t)
 }
 
 async fn process(
@@ -1807,7 +1837,7 @@ async fn process(
     let result = match req {
         Some(req) => {
             let engine = shared.engine.clone();
-            let work = tokio::time::timeout(transcribe_limit * passes, transcribe_in_chosen_languages(&settings.language, req, "last piece", |q| engine.transcribe(q)));
+            let work = tokio::time::timeout(transcribe_limit * passes, hear_piece(&settings.language, req, "last piece", |q| engine.transcribe(q)));
             if earlier {
                 work.await
             } else {
@@ -1887,6 +1917,9 @@ async fn process(
         // the piece after them starts a new sentence
         let heard = if tail_quiet && !keep_quiet_tail(&result.text, result.no_speech_prob) {
             tracing::info!("segments: the quiet last stretch gave nothing worth keeping");
+            ""
+        } else if is_hallucination(&result.text) {
+            // after real pieces it used to be written at the end of the text
             ""
         } else {
             result.text.trim()
@@ -2809,9 +2842,36 @@ mod tests {
         assert!(!keep_quiet_tail("  ", None));
     }
 
+    /// A subtitle credit for a piece somebody clearly spoke in is doubted once,
+    /// without the voice filter. For near silence it stays what it was.
+    #[tokio::test]
+    async fn a_phantom_line_for_loud_speech_is_heard_once_more() {
+        let greek = LanguageModeSetting { mode: LanguageMode::Multi, primary: "el".into() };
+        let loud: Vec<f32> = (0..16_000 * 3).map(|i| (i as f32 * 0.08).sin() * 0.2).collect();
+        let quiet: Vec<f32> = loud.iter().map(|s| s * 0.02).collect();
+        for (samples, second, calls_expected, expected) in [
+            (&loud, "Θα φέρει τα εργαλεία ο Νίκος.", 2, "Θα φέρει τα εργαλεία ο Νίκος."),
+            (&loud, "Υποτιτλοι AUTHORWAVE?", 2, "Υπότιτλοι AUTHORWAVE"),
+            (&quiet, "Θα φέρει τα εργαλεία ο Νίκος.", 1, "Υπότιτλοι AUTHORWAVE"),
+        ] {
+            let calls = AtomicUsize::new(0);
+            let req = TranscriptionRequest { wav: crate::audio::encode_wav(samples), language: "auto".into(), prompt: None, beam_size: 3, vad: true };
+            let r = hear_piece(&greek, req, "segment 0", |q| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                let text = if q.vad { "Υπότιτλοι AUTHORWAVE" } else { second };
+                std::future::ready(Ok(TranscriptionResult { text: text.into(), detected_language: Some("el".into()), inference_ms: 5, ..Default::default() }))
+            })
+            .await
+            .unwrap();
+            assert_eq!(r.text, expected);
+            assert_eq!(calls.load(Ordering::SeqCst), calls_expected);
+        }
+    }
+
     #[test]
     fn hallucination_list_is_exact_match_only() {
         assert!(is_hallucination("Υπότιτλοι AUTHORWAVE"));
+        assert!(is_hallucination("Υποτιτλοι AUTHORWAVE?"));
         for text in ["you", "ευχαριστώ.", "ευχαριστώ πολύ.", "okay", "μπορείτε να με βοηθήσετε;"] {
             assert!(!is_hallucination(text));
         }
