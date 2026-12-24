@@ -398,7 +398,7 @@ function ModelsTab({ draft, patch, engine, onApply }: { draft: Settings; patch: 
 function ShortcutsTab({ draft, patch }: { draft: Settings; patch: (p: (s: Settings) => Settings) => void }) {
   const { t, toast } = useApp();
   const [recording, setRecording] = useState<string | null>(null);
-  const rec = async (key: "push_to_talk" | "hands_free" | "paste_last") => {
+  const rec = async (key: "push_to_talk" | "hands_free" | "paste_last" | "quick_history") => {
     setRecording(key);
     try {
       const chord = await api.recordShortcut();
@@ -409,7 +409,7 @@ function ShortcutsTab({ draft, patch }: { draft: Settings; patch: (p: (s: Settin
   // here (`<Row />`), which is a new type on every render, so each keystroke
   // made React unmount the field and typing a shortcut by hand stopped after
   // one character.
-  const row = (k: "push_to_talk" | "hands_free" | "paste_last", label: string) => (
+  const row = (k: "push_to_talk" | "hands_free" | "paste_last" | "quick_history", label: string) => (
     <Field label={label}>
       <div className="row">
         <input type="text" value={draft.hotkeys[k]} onChange={(e) => patch((s) => { s.hotkeys[k] = e.target.value; return s; })} style={{ maxWidth: 260 }} />
@@ -422,6 +422,7 @@ function ShortcutsTab({ draft, patch }: { draft: Settings; patch: (p: (s: Settin
       {row("push_to_talk", t("ptt"))}
       {row("hands_free", t("hf"))}
       {row("paste_last", t("pl"))}
+      {row("quick_history", t("quick_history"))}
       <Toggle label={t("tap_toggle")} checked={draft.hotkeys.tap_toggles_hands_free} onChange={(v) => patch((s) => { s.hotkeys.tap_toggles_hands_free = v; return s; })} />
       <p className="hint">Ctrl, Shift, Alt, Win, RCtrl, RShift, RAlt, F1-F24, CapsLock, ScrollLock, Pause, A-Z, 0-9, Mouse4, Mouse5. Escape = {t("cancel")}.</p>
     </Card>

@@ -13,6 +13,7 @@ export default defineConfig(async () => ({
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "overlay.html"),
         scratch: resolve(__dirname, "scratch.html"),
+        quick: resolve(__dirname, "quick.html"),
       },
     },
     target: "chrome120",

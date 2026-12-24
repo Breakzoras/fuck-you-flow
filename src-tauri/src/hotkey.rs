@@ -23,6 +23,8 @@ pub enum ChordId {
     PushToTalk,
     HandsFree,
     PasteLast,
+    /// The quick history window (quick.rs).
+    QuickHistory,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

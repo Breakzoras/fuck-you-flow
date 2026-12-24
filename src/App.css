@@ -219,6 +219,12 @@ textarea { min-height: 96px; resize: vertical; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 13px; color: var(--fg-2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+/* Words from another app: what would come in, before it does. */
+.import-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); margin: 10px 0 14px; padding: 6px 14px; list-style: none; font-size: 17px; }
+.import-list li { padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.import-list li:last-child { border-bottom: 0; }
+.import-list + .row, .import-left + .row, details + .row { margin-top: 14px; }
+.import-left, details summary { font-size: 17px; margin: 8px 0; }
 .history-day { font-size: 13px; font-weight: 700; color: var(--fg-2); margin: 20px 0 6px; text-transform: uppercase; letter-spacing: 0.1em; }
 .history-item { border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 10px; background: var(--bg-2); }
 .history-text { font-size: 17px; white-space: pre-wrap; word-break: break-word; }

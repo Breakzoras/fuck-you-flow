@@ -32,6 +32,9 @@ pub fn apply_hotkeys(settings: &Settings) {
     if let Ok(c) = Chord::parse(&settings.hotkeys.paste_last) {
         list.push((ChordId::PasteLast, c));
     }
+    if let Ok(c) = Chord::parse(&settings.hotkeys.quick_history) {
+        list.push((ChordId::QuickHistory, c));
+    }
     crate::hotkey::set_bindings(list);
 }
 

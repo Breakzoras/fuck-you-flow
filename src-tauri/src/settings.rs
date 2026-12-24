@@ -153,6 +153,8 @@ pub struct HotkeySettings {
     pub hands_free: String,
     /// Paste the last successful transcript again.
     pub paste_last: String,
+    /// Bring up the recent dictations to pick one (0.9.26).
+    pub quick_history: String,
     /// A quick tap (shorter than tap_ms) of the push-to-talk chord toggles hands-free.
     pub tap_toggles_hands_free: bool,
     pub tap_ms: u64,
@@ -170,6 +172,7 @@ impl Default for HotkeySettings {
             push_to_talk: "Ctrl+Win".into(),
             hands_free: "RAlt".into(),
             paste_last: "Shift+LAlt+Z".into(),
+            quick_history: "Shift+LAlt+H".into(),
             tap_toggles_hands_free: true,
             tap_ms: 280,
         }
@@ -996,5 +999,21 @@ mod tests {
         assert!(!lost.share_choice_lost(Some(3)), "held once, then it is the user's choice");
         assert!(!lost.settle_sharing(), "and a later start leaves it off");
         assert!(!lost.share_dictionary);
+    }
+
+    /// Settings saved before 0.9.26 know nothing of the quick history. They
+    /// get its shortcut, and an empty one the user chose stays empty.
+    #[test]
+    fn older_settings_get_the_quick_history_shortcut() {
+        let old: HotkeySettings = serde_json::from_str(r#"{"push_to_talk":"F9","paste_last":""}"#).unwrap();
+        assert_eq!((old.push_to_talk.as_str(), old.paste_last.as_str()), ("F9", ""));
+        let chord = |t: &str| crate::hotkey::Chord::parse(t).unwrap().keys;
+        let d = HotkeySettings::default();
+        assert_eq!(old.quick_history, d.quick_history);
+        for other in [&d.push_to_talk, &d.hands_free, &d.paste_last] {
+            assert_ne!(chord(&d.quick_history), chord(other));
+        }
+        let off: HotkeySettings = serde_json::from_str(r#"{"quick_history":""}"#).unwrap();
+        assert!(off.quick_history.is_empty());
     }
 }

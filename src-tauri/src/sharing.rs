@@ -62,7 +62,7 @@ fn fingerprint(rule: &SharedRule) -> String {
 pub fn shareable(rules: &[DictionaryRule]) -> Vec<(String, String, SharedRule)> {
     rules
         .iter()
-        .filter(|r| r.enabled && r.source != "starter" && r.source != "pack")
+        .filter(|r| r.enabled && r.source != "starter" && r.source != "pack" && r.source != crate::dict_import::SOURCE)
         .filter_map(|r| {
             let (wrong, correct) = (r.wrong.trim(), r.correct.trim());
             if wrong.is_empty() || correct.is_empty() || wrong.chars().count() > MAX_TERM_CHARS || correct.chars().count() > MAX_TERM_CHARS {

@@ -29,7 +29,7 @@ pub async fn save_settings(app: tauri::AppHandle, state: State<'_, Arc<AppState>
     // save, including every change on every other tab, and the message named a
     // field the user could not see. It now says which shortcut and in a form the
     // interface can translate.
-    for (name, chord) in [("push_to_talk", &settings.hotkeys.push_to_talk), ("hands_free", &settings.hotkeys.hands_free), ("paste_last", &settings.hotkeys.paste_last)] {
+    for (name, chord) in [("push_to_talk", &settings.hotkeys.push_to_talk), ("hands_free", &settings.hotkeys.hands_free), ("paste_last", &settings.hotkeys.paste_last), ("quick_history", &settings.hotkeys.quick_history)] {
         if chord.trim().is_empty() {
             // An empty box means the user wants that shortcut switched off,
             // which is a decision, not a mistake.
@@ -157,6 +157,23 @@ pub fn paste_last(state: State<'_, Arc<AppState>>) {
 #[tauri::command]
 pub fn paste_history(state: State<'_, Arc<AppState>>, id: String) {
     let _ = state.shared.tx.send(PipelineMsg::PasteHistory(id));
+}
+
+/// The recent dictations for the quick history window.
+#[tauri::command(async)]
+pub fn quick_rows(state: State<'_, Arc<AppState>>) -> R<Vec<crate::db::QuickRow>> {
+    state.shared.db.recent_texts(500).map_err(e)
+}
+
+/// Writes one of them into the window the list came up over.
+#[tauri::command]
+pub fn quick_paste(state: State<'_, Arc<AppState>>, id: String) {
+    let _ = state.shared.tx.send(PipelineMsg::QuickPaste(id));
+}
+
+#[tauri::command]
+pub async fn quick_close(app: tauri::AppHandle) {
+    crate::quick::dismiss(&app).await;
 }
 
 // ----- audio -----
@@ -588,29 +605,39 @@ pub fn test_rules(state: State<'_, Arc<AppState>>, text: String) -> crate::clean
     state.shared.dict.read().apply(&text, "auto")
 }
 
-// Runs off the window thread. A Tauri command declared without `async`
-// is executed on the thread that pumps the window, so while this one
-// worked the whole dashboard stopped repainting.
+/// The other dictation apps on this computer whose list can be read directly.
+#[tauri::command]
+pub fn dictionary_import_apps() -> Vec<&'static str> {
+    crate::dict_import::wispr_file().map(|_| "wispr").into_iter().collect()
+}
+
+/// Asks for the file another app exported. `None` when the user closed the window.
+#[tauri::command]
+pub async fn dictionary_import_pick(app: tauri::AppHandle) -> R<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().add_filter("CSV, JSON, TXT", &["csv", "json", "txt", "tsv"]).pick_file(move |chosen| {
+        let _ = tx.send(chosen);
+    });
+    Ok(rx.await.map_err(e)?.map(|p| p.to_string()))
+}
+
+/// What an import would add and what it would leave out. Writes nothing.
+/// Off the window thread, like every command that reads files or the database.
 #[tauri::command(async)]
-pub fn import_rules(state: State<'_, Arc<AppState>>, rules: Vec<DictionaryRule>) -> R<u32> {
-    let mut n = 0;
-    for mut r in rules {
-        if r.wrong.trim().is_empty() || r.correct.trim().is_empty() {
-            continue;
-        }
-        r.id = crate::db::new_id();
-        if r.created_at.is_empty() {
-            r.created_at = crate::db::ts_now();
-        }
-        r.updated_at = crate::db::ts_now();
-        if r.match_mode.is_empty() {
-            r.match_mode = "whole_word".into();
-        }
-        state.shared.db.upsert_rule(&r).map_err(e)?;
-        n += 1;
-    }
+pub fn dictionary_import_preview(state: State<'_, Arc<AppState>>, from: crate::dict_import::Origin) -> R<crate::dict_import::Plan> {
+    crate::dict_import::preview(&state.shared.db, &from)
+}
+
+/// Adds them. The list is read and compared again, so a rule saved while the
+/// preview was on screen still wins. Answers how many went in.
+#[tauri::command(async)]
+pub fn dictionary_import_apply(state: State<'_, Arc<AppState>>, from: crate::dict_import::Origin) -> R<usize> {
+    let plan = crate::dict_import::preview(&state.shared.db, &from)?;
+    state.shared.db.add_rules(&plan.add).map_err(e)?;
     crate::app::reload_engines(&state);
-    Ok(n)
+    tracing::info!("import: {} rules added, {} already here, {} kept as they were", plan.add.len(), plan.same, plan.conflicts.len());
+    Ok(plan.add.len())
 }
 
 // ----- snippets -----

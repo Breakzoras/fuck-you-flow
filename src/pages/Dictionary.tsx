@@ -3,6 +3,7 @@ import { api, DictionaryRule, emptyRule } from "../api";
 import { useApp } from "../hooks";
 import { Badge, Button, Card, Field, Select, Toggle } from "../ui";
 import PackOffer from "../PackOffer";
+import DictionaryImport from "../DictionaryImport";
 
 /// Greek letters make a Greek rule and Latin letters an English one; the same
 /// rule the program uses when it saves a rule without a language.
@@ -22,6 +23,8 @@ export default function Dictionary() {
   const [langTouched, setLangTouched] = useState(false);
   const [testIn, setTestIn] = useState("");
   const [testOut, setTestOut] = useState<{ text: string; applied: string[] } | null>(null);
+
+  const [importing, setImporting] = useState(false);
 
   const load = () => api.rules().then(setRules).catch((e) => toast(String(e), "err"));
   useEffect(() => { load(); }, []);
@@ -46,27 +49,12 @@ export default function Dictionary() {
     a.download = "lalia-dictionary.json";
     a.click();
   };
-  const importJson = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = async () => {
-      const f = input.files?.[0];
-      if (!f) return;
-      try {
-        const data = JSON.parse(await f.text());
-        const n = await api.importRules(Array.isArray(data) ? data : data.dictionary ?? []);
-        toast(`${t("import")}: ${n}`);
-        load();
-      } catch (e) { toast(String(e), "err"); }
-    };
-    input.click();
-  };
 
   return (
     <>
       <h1>{t("nav_dictionary")}</h1>
       <PackOffer mode="manage" onChanged={load} />
+      {importing && <DictionaryImport onDone={load} onClose={() => setImporting(false)} />}
       <Card title={form.id ? t("save") : t("add_rule")}>
         <div className="grid2">
           <Field label={t("wrong")} hint={lang === "el" ? "π.χ. Λούραμ" : "e.g. Loo-ram"}>
@@ -111,7 +99,7 @@ export default function Dictionary() {
         actions={<>
           <input type="search" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
           <Select value={sort} onChange={setSort} options={[{ value: "recent", label: "recent" }, { value: "usage", label: "usage" }, { value: "alpha", label: "A-Ω" }]} />
-          <Button onClick={importJson}>{t("import")}</Button>
+          <Button onClick={() => { setImporting(true); window.scrollTo({ top: 0 }); document.querySelector("main")?.scrollTo({ top: 0 }); }}>{t("import")}</Button>
           <Button onClick={exportJson}>{t("export")}</Button>
         </>}
       >
@@ -125,7 +113,7 @@ export default function Dictionary() {
                   <td>{r.wrong}</td>
                   <td><strong>{r.correct}</strong></td>
                   <td>{r.match_mode === "whole_word" ? t("whole_word") : r.match_mode === "phrase" ? t("phrase") : t("exact")}{r.case_sensitive ? " · Aa" : ""}</td>
-                  <td>{r.language === "el" ? t("greek") : r.language === "en" ? t("english") : r.language ?? t("global")}{r.source === "suggested" || r.source === "pack" ? " · " : ""}{r.source === "suggested" && <Badge>auto</Badge>}{r.source === "pack" && <Badge>{t("rule_builtin")}</Badge>}</td>
+                  <td>{r.language === "el" ? t("greek") : r.language === "en" ? t("english") : r.language ?? t("global")}{["suggested", "pack", "import"].includes(r.source) ? " · " : ""}{r.source === "suggested" && <Badge>auto</Badge>}{r.source === "pack" && <Badge>{t("rule_builtin")}</Badge>}{r.source === "import" && <Badge>{t("rule_imported")}</Badge>}</td>
                   <td className="hint">{t("applied_times", { n: r.apply_count })}<br />{r.last_applied_at ? r.last_applied_at.slice(0, 10) : t("never")}</td>
                   <td>
                     <div className="row" style={{ gap: 4 }}>

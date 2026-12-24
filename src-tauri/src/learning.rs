@@ -166,6 +166,12 @@ fn technical(word: &str) -> bool {
 /// the user's real words, which a rule must never rewrite.
 const KEPT_LIMIT: usize = 5;
 
+/// Whether a rule against `word` would change text the user has been leaving
+/// as it is. Asked about corrections that come from another app.
+pub fn is_a_word_of_theirs(db: &Db, word: &str) -> bool {
+    !technical(word) && db.kept_occurrences(word, "").unwrap_or(0) >= KEPT_LIMIT
+}
+
 /// A near fix earns a suggestion on real evidence: made twice in this edit,
 /// made once before in another edit, or a name-like word. And never for a word
 /// the user leaves alone in other transcripts, which is how "App" is kept safe.

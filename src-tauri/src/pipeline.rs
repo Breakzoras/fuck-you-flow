@@ -35,6 +35,9 @@ pub enum PipelineMsg {
     PasteLast,
     /// Re-run insertion of a given history entry (or the last one).
     PasteHistory(String),
+    /// The same, picked in the quick history window: it goes into the window
+    /// the list came up over.
+    QuickPaste(String),
     /// Re-transcribe the last recovery audio after a failure.
     Retry,
     /// The current part of a dictation reached its length limit. It carries
@@ -672,6 +675,11 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
         let mut routed: Option<Routed> = None;
 
         while let Some(msg) = rx.recv().await {
+            // The words of a dictation belong to the window behind the quick
+            // history, so the list steps aside before anyone asks who has focus.
+            if matches!(msg, PipelineMsg::Hotkey(HotkeyEvent::Pressed(ChordId::PushToTalk | ChordId::HandsFree)) | PipelineMsg::Toggle) && crate::quick::is_open(&app) {
+                crate::quick::dismiss(&app).await;
+            }
             let local_busy = session.is_some();
             let Some(msg) = route_to_app_mic(&app, &shared, msg, &mut routed, local_busy, &mut idle_timer).await else { continue };
             match msg {
@@ -739,9 +747,17 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
                     }
                     HotkeyEvent::Released(ChordId::HandsFree) => {}
                     HotkeyEvent::Pressed(ChordId::PasteLast) => {
-                        paste_last(&app, &shared, &mut idle_timer, None).await;
+                        paste_last(&app, &shared, &mut idle_timer, None, None).await;
                     }
                     HotkeyEvent::Released(ChordId::PasteLast) => {}
+                    HotkeyEvent::Pressed(ChordId::QuickHistory) => {
+                        // Never over a recording: taking the focus would lose
+                        // the window its words are meant for.
+                        if session.is_none() && routed.is_none() {
+                            crate::quick::toggle(&app).await;
+                        }
+                    }
+                    HotkeyEvent::Released(ChordId::QuickHistory) => {}
                     HotkeyEvent::Cancelled(_) => {
                         // The person is typing with the modifier held, so this
                         // was never a dictation. Drop it without a word: an
@@ -776,8 +792,12 @@ pub fn spawn(app: tauri::AppHandle, shared: Arc<Shared>, mut rx: mpsc::Unbounded
                         pending_part = cancel(&app, &shared, s, &mut level_task, &mut idle_timer).await.or(pending_part.take());
                     }
                 }
-                PipelineMsg::PasteLast => paste_last(&app, &shared, &mut idle_timer, None).await,
-                PipelineMsg::PasteHistory(id) => paste_last(&app, &shared, &mut idle_timer, Some(id)).await,
+                PipelineMsg::PasteLast => paste_last(&app, &shared, &mut idle_timer, None, None).await,
+                PipelineMsg::PasteHistory(id) => paste_last(&app, &shared, &mut idle_timer, Some(id), None).await,
+                PipelineMsg::QuickPaste(id) => {
+                    let target = crate::quick::take_target(&app).unwrap_or_default();
+                    paste_last(&app, &shared, &mut idle_timer, Some(id), Some(target)).await;
+                }
                 PipelineMsg::Retry => {
                     let rec = last_recovery.lock().clone();
                     if let Some((samples, ctx)) = rec {
@@ -2387,7 +2407,7 @@ fn finish_idle(shared: &Arc<Shared>, app: &tauri::AppHandle, idle_timer: &mut Op
     schedule_idle(app, shared, idle_timer, ms);
 }
 
-async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut Option<tokio::task::JoinHandle<()>>, history_id: Option<String>) {
+async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &mut Option<tokio::task::JoinHandle<()>>, history_id: Option<String>, into: Option<insertion::Target>) {
     // Whatever the user corrected by hand is the version they want back. The
     // row on the screen already shows the correction, so pasting the original
     // silently undoes their edit.
@@ -2412,12 +2432,23 @@ async fn paste_last(app: &tauri::AppHandle, shared: &Arc<Shared>, idle_timer: &m
         return;
     };
     let settings = shared.settings.read().clone();
-    let target = tokio::task::spawn_blocking(insertion::capture_target).await.unwrap_or_default();
+    // The quick history says where the words go; that window has to come back
+    // to the front first. Anything else goes to the window in front now.
+    let (target, in_front) = tokio::task::spawn_blocking(move || match into {
+        Some(t) => {
+            let ok = insertion::window_alive(t.hwnd) && insertion::restore_focus(&t);
+            (t, ok)
+        }
+        None => (insertion::capture_target(), true),
+    })
+    .await
+    .unwrap_or_default();
     // The Paste button lives inside this program, so pressing it makes this
     // program the window in front. Pasting there puts the words into our own
     // History screen, which is never what the button meant, and the badge then
     // reported that the paste was refused. Hand them over instead.
-    if target.process_id == std::process::id() {
+    // The same when the window the quick history came up over is gone.
+    if !in_front || target.process_id == std::process::id() {
         overlay::show(app, &settings.overlay, target.hwnd);
         let t = text.clone();
         let r = tokio::task::spawn_blocking(move || insertion::copy_only(&t)).await.ok();

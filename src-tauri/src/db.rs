@@ -189,7 +189,16 @@ pub struct HistoryEntry {
     pub audio_kept: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// One line of the quick history window.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct QuickRow {
+    pub id: String,
+    pub text: String,
+    pub app: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DictionaryRule {
     pub id: String,
     pub wrong: String,
@@ -496,6 +505,19 @@ impl Db {
         Ok(out)
     }
 
+    /// What the quick history window lists: the newest dictations that have
+    /// words, each as it stands after the user's own correction.
+    pub fn recent_texts(&self, limit: u32) -> anyhow::Result<Vec<QuickRow>> {
+        let conn = self.conn.lock();
+        let mut st = conn.prepare(
+            "SELECT id, words, app_name, created_at FROM
+               (SELECT id, CASE WHEN TRIM(COALESCE(edited_text, '')) <> '' THEN edited_text ELSE final_text END AS words, app_name, created_at FROM history)
+             WHERE TRIM(words) <> '' ORDER BY created_at DESC LIMIT ?1",
+        )?;
+        let rows = st.query_map(params![limit], |r| Ok(QuickRow { id: r.get(0)?, text: r.get(1)?, app: r.get(2)?, created_at: r.get(3)? }))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     pub fn get_history(&self, id: &str) -> anyhow::Result<Option<HistoryEntry>> {
         let conn = self.conn.lock();
         Ok(conn.query_row("SELECT * FROM history WHERE id = ?1", params![id], Self::row_to_history).optional()?)
@@ -589,9 +611,12 @@ impl Db {
     }
 
     pub fn upsert_rule(&self, rule: &DictionaryRule) -> anyhow::Result<()> {
+        Self::write_rule(&self.conn.lock(), rule)
+    }
+
+    fn write_rule(conn: &Connection, rule: &DictionaryRule) -> anyhow::Result<()> {
         // A rule saved without a language takes the one its letters show.
         let language = rule.language.clone().or_else(|| crate::cleanup::dictionary::script_language(&rule.wrong));
-        let conn = self.conn.lock();
         conn.execute(
             "INSERT INTO dictionary (id, wrong, correct, match_mode, case_sensitive, language, app_scope, enabled, use_as_hint, source, created_at, updated_at, apply_count, last_applied_at)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
@@ -602,6 +627,17 @@ impl Db {
                 rule.use_as_hint as i64, rule.source, rule.created_at, now(), rule.apply_count as i64, rule.last_applied_at
             ],
         )?;
+        Ok(())
+    }
+
+    /// Several new rules at once: all of them, or none when one fails.
+    pub fn add_rules(&self, rules: &[DictionaryRule]) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
+        for rule in rules {
+            Self::write_rule(&tx, rule)?;
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -1369,6 +1405,27 @@ mod tests {
             assert!(db.list_history(None, 10, 0).unwrap().is_empty());
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    #[test]
+    fn the_quick_history_lists_the_newest_words_as_the_user_left_them() {
+        let db = Db::open_in_memory().unwrap();
+        let mut old = entry("το Ζορμπλάξ έφτασε");
+        old.created_at = "2026-01-01T08:00:00+00:00".into();
+        old.edited_text = Some("το Zorblax έφτασε".into());
+        let mut new = entry("πάμε για καφέ");
+        new.created_at = "2026-01-02T08:00:00+00:00".into();
+        new.edited_text = Some("  ".into());
+        let mut silent = entry(" ");
+        silent.created_at = "2026-01-03T08:00:00+00:00".into();
+        for e in [&old, &new, &silent] {
+            db.insert_history(e).unwrap();
+        }
+        // The correction is written the way the History page writes it.
+        db.set_history_edit(&old.id, "το Zorblax έφτασε").unwrap();
+        let texts: Vec<String> = db.recent_texts(10).unwrap().into_iter().map(|r| r.text).collect();
+        assert_eq!(texts, ["πάμε για καφέ", "το Zorblax έφτασε"]);
+        assert_eq!(db.recent_texts(1).unwrap()[0].id, new.id);
     }
 
     #[test]

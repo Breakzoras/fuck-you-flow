@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for the Lalia dashboard, overlay and notes windows",
+  "description": "Capabilities for the Lalia dashboard, overlay, notes and quick history windows",
   "windows": [
     "main",
     "overlay",
-    "scratch"
+    "scratch",
+    "quick"
   ],
   "permissions": [
     "core:default",

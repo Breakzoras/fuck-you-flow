@@ -8,6 +8,7 @@ pub mod commands;
 pub mod context;
 pub mod db;
 pub mod diagnose;
+pub mod dict_import;
 pub mod engine;
 pub mod hotkey;
 pub mod hw;
@@ -26,6 +27,7 @@ pub mod overlay;
 pub mod packs;
 pub mod paths;
 pub mod pipeline;
+pub mod quick;
 pub mod resident;
 pub mod scratch;
 pub mod settings;
@@ -167,6 +169,9 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            if window.label() == "quick" && matches!(event, tauri::WindowEvent::Focused(false)) {
+                quick::focus_lost(window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
@@ -179,6 +184,9 @@ pub fn run() {
             commands::pipeline_retry,
             commands::paste_last,
             commands::paste_history,
+            commands::quick_rows,
+            commands::quick_paste,
+            commands::quick_close,
             commands::list_microphones,
             commands::mic_level,
             commands::mic_test_open,
@@ -209,7 +217,10 @@ pub fn run() {
             commands::delete_rule,
             commands::add_rule_exception,
             commands::test_rules,
-            commands::import_rules,
+            commands::dictionary_import_apps,
+            commands::dictionary_import_pick,
+            commands::dictionary_import_preview,
+            commands::dictionary_import_apply,
             commands::list_snippets,
             commands::save_snippet,
             commands::delete_snippet,

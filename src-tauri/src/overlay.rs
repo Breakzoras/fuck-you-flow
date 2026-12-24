@@ -72,7 +72,7 @@ pub fn hide(app: &tauri::AppHandle) {
 
 /// Work area of the monitor that contains the target window (or the primary).
 #[cfg(windows)]
-fn work_area_for(target_hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn work_area_for(target_hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
     unsafe {
@@ -89,7 +89,7 @@ fn work_area_for(target_hwnd: isize) -> Option<(i32, i32, i32, i32)> {
 }
 
 #[cfg(not(windows))]
-fn work_area_for(_target_hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn work_area_for(_target_hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     None
 }
 

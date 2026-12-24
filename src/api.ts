@@ -26,7 +26,7 @@ export function languageName(code: string): string {
 
 export interface Settings {
   general: { ui_language: string; theme: string; skin?: string; autostart: boolean; first_run_done: boolean; language_confirmed?: boolean; play_sounds: boolean; machine_profiled?: boolean; debug_mode?: boolean; rated_on_github?: boolean; liked_app?: boolean; whats_new_seen?: string };
-  hotkeys: { push_to_talk: string; hands_free: string; paste_last: string; tap_toggles_hands_free: boolean; tap_ms: number };
+  hotkeys: { push_to_talk: string; hands_free: string; paste_last: string; quick_history: string; tap_toggles_hands_free: boolean; tap_ms: number };
   audio: { device_name: string | null; device_order?: string[]; device_declined?: string[]; keep_stream_warm: boolean; preroll_ms: number; min_speech_ms: number; max_recording_seconds: number; duck_media?: boolean; switch_dead_mic?: boolean; warn_poor_audio?: boolean };
   language: { mode: LanguageMode; primary: string };
   asr: {
@@ -79,6 +79,14 @@ export interface DictionaryRule {
   id: string; wrong: string; correct: string; match_mode: string; case_sensitive: boolean; language: string | null;
   app_scope: string | null; enabled: boolean; use_as_hint: boolean; source: string; created_at: string; updated_at: string;
   apply_count: number; last_applied_at: string | null;
+}
+
+/** Where another app's dictionary is read from: its own list on this computer, or a file. */
+export type ImportFrom = "wispr" | { file: string };
+/** What an import would add, and what it would leave out and why (dict_import.rs). */
+export interface ImportPlan {
+  add: DictionaryRule[]; same: number; conflicts: { wrong: string; theirs: string; ours: string; off: boolean }[];
+  real_words: string[]; plain: number; snippets: number; off: number; unreadable: number;
 }
 
 export interface Snippet {
@@ -236,7 +244,10 @@ export const api = {
   deleteRule: (id: string) => invoke<void>("delete_rule", { id }),
   addRuleException: (ruleId: string, context: string) => invoke<void>("add_rule_exception", { ruleId, context }),
   testRules: (text: string) => invoke<{ text: string; applied: string[]; rule_ids: string[] }>("test_rules", { text }),
-  importRules: (rules: Partial<DictionaryRule>[]) => invoke<number>("import_rules", { rules }),
+  importApps: () => invoke<string[]>("dictionary_import_apps"),
+  importPick: () => invoke<string | null>("dictionary_import_pick"),
+  importPreview: (from: ImportFrom) => invoke<ImportPlan>("dictionary_import_preview", { from }),
+  importApply: (from: ImportFrom) => invoke<number>("dictionary_import_apply", { from }),
   snippets: () => invoke<Snippet[]>("list_snippets"),
   saveSnippet: (snippet: Snippet) => invoke<Snippet>("save_snippet", { snippet }),
   deleteSnippet: (id: string) => invoke<void>("delete_snippet", { id }),

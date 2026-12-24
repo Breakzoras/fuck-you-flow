@@ -1,0 +1,23 @@
+/* Quick history: the notepad's palette (scratch.css), one list. Read in a
+   hurry and from far: 18 px text, and the chosen row says so with a thick bar,
+   a fill and its own full text, never with colour alone. */
+.quick { height: 100%; display: flex; flex-direction: column; border: 2px solid var(--accent); }
+.quick input {
+  flex: none; margin: 14px 14px 10px; padding: 12px 14px;
+  font-family: var(--font); font-size: 20px;
+  background: var(--bg-2); color: var(--fg); border: 1px solid var(--line);
+}
+.quick input::placeholder { color: var(--fg-2); opacity: 1; }
+.quick input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.quick ul { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 14px; }
+.quick li { padding: 11px 12px 11px 16px; border-left: 6px solid transparent; border-bottom: 1px solid var(--line); cursor: pointer; }
+.quick li[aria-selected="true"] { border-left-color: var(--accent); background: var(--bg-3); }
+.quick .text {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: 18px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.quick li[aria-selected="true"] .text { -webkit-line-clamp: 7; }
+.quick .meta { margin-top: 4px; font-size: 16px; color: var(--fg-2); }
+.quick .none { flex: 1; padding: 24px 28px; font-size: 18px; line-height: 1.5; color: var(--fg-2); }
+.quick .keys { flex: none; padding: 11px 28px; border-top: 1px solid var(--line); font-size: 16px; color: var(--fg-2); }
+.quick .keys b { color: var(--fg); }

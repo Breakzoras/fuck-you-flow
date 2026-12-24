@@ -96,7 +96,7 @@ fn boundary_regex(wrong: &str, mode: &str, case_sensitive: bool) -> Option<Regex
 /// same one without case must come out equal here, or a rule would be missed;
 /// going down, up and down again also joins σ with ς and ß with ẞ
 /// (`folding_joins_every_letter_the_regex_joins`).
-fn fold(t: &str) -> String {
+pub(crate) fn fold(t: &str) -> String {
     t.chars().flat_map(char::to_lowercase).flat_map(char::to_uppercase).flat_map(char::to_lowercase).collect()
 }
 
@@ -187,7 +187,8 @@ impl DictionaryEngine {
 
     /// The rules whose correct form may go into the recognition prompt.
     ///
-    /// Rules the user typed in count as they are. A rule learned from one edit
+    /// Rules the user typed in count as they are, and so do the ones from another
+    /// app, whose names were picked out when they came in. A rule learned from one edit
     /// in History counts only when its correct form looks like a name (at most
     /// two words, a capital or a digit in each): the prompt is there for names,
     /// and an ordinary word or a corrected sentence only pulls the recognizer off
@@ -197,7 +198,7 @@ impl DictionaryEngine {
             .iter()
             .map(|c| &c.rule)
             .filter(|r| r.use_as_hint)
-            .filter(|r| r.source == "user" || looks_like_a_name(&r.correct))
+            .filter(|r| r.source == "user" || r.source == crate::dict_import::SOURCE || looks_like_a_name(&r.correct))
     }
 
     /// Counts in how many of `texts` (the user's recent dictations) each hint
