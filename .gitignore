@@ -47,3 +47,6 @@ __pycache__/
 # anyone holding it can push an "update" to every installed copy.
 *.key
 *.key.pub
+
+# the hero films: 40 to 80 MB each, 1080p at 60 frames. Made by the trailer project, they ship with site/deploy.sh and stay out of git
+site/assets/film-*.mp4

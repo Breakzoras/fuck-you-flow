@@ -417,7 +417,7 @@ table.bill td:first-child{width:auto}
     <figure class="film" id="film" aria-label="The FU Flow film">
       <canvas class="film-glow" width="48" height="27" aria-hidden="true"></canvas>
       <div class="film-screen">
-        <video muted playsinline preload="none" width="1280" height="720" poster="../assets/film-{{LANG}}.jpg" data-src="../assets/film-{{LANG}}" aria-label="The FU Flow film"><track kind="captions" srclang="{{LANG}}" label="{{LANG_NAME}}" src="../assets/film-{{LANG}}.vtt"></video>
+        <video muted playsinline preload="none" width="1920" height="1080" poster="../assets/film-{{LANG}}.jpg" data-src="../assets/film-{{LANG}}" aria-label="The FU Flow film"><track kind="captions" srclang="{{LANG}}" label="{{LANG_NAME}}" src="../assets/film-{{LANG}}.vtt"></video>
         <button class="film-tap" type="button" tabindex="-1" aria-hidden="true"></button>
       </div>
       <figcaption class="film-bar">
@@ -1222,8 +1222,9 @@ table.bill td:first-child{width:auto}
 <script>
 /* The film in the hero (Lu, 25 December 2026). It starts muted, the only way a browser
    lets a video start by itself, with the words written underneath. The green button
-   starts it over with sound. Out of view a muted film pauses. A phone gets the small
-   file. With reduced motion or data saver on it stays a still until someone presses
+   starts it over with sound. Out of view a muted film pauses. Everyone gets 1080p at
+   60 frames: AV1, a third of the weight, where the machine says it plays it with ease,
+   H.264 everywhere else. With reduced motion or data saver on it stays a still until someone presses
    play, and nothing but the picture is fetched. */
 (function () {
   var box = document.getElementById("film");
@@ -1240,6 +1241,9 @@ table.bill td:first-child{width:auto}
   var icon = function (n) { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' + P[n] + "</svg>"; };
   var net = navigator.connection;
   var held = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(net && net.saveData);
+  var ext = ".mp4", mc = navigator.mediaCapabilities;
+  if (mc && mc.decodingInfo) mc.decodingInfo({ type: "file", video: { contentType: 'video/mp4; codecs="av01.0.09M.08"', width: 1920, height: 1080, bitrate: 3e6, framerate: 60 } })
+    .then(function (i) { if (i.supported && i.smooth && i.powerEfficient) ext = ".av1.mp4"; }, function () {});
   var seen = false, ready = false, raf = 0, k = 0, ctx = q(".film-glow").getContext("2d");
   var track = v.textTracks[0];
   if (track) {
@@ -1257,7 +1261,7 @@ table.bill td:first-child{width:auto}
     v.loop = v.muted;
   }
   function go() {
-    if (!v.src) v.src = v.getAttribute("data-src") + (Math.min(screen.width, innerWidth) <= 900 ? "-s" : "") + ".mp4";
+    if (!v.src) v.src = v.getAttribute("data-src") + ext;
     var p = v.play();
     if (p && p.catch) p.catch(ui);
   }

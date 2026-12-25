@@ -53,7 +53,7 @@ class Page(HTMLParser):
             if rel in ('stylesheet', 'icon', 'apple-touch-icon'): self.assets.append(a.get('href', ''))
         if tag == 'a' and 'href' in a: self.links.append(a['href'])
         if tag in ('img', 'script') and 'src' in a: self.assets.append(a['src'])
-        if tag == 'video': self.assets += [a['poster']] + [a['data-src'] + end for end in ('.mp4', '-s.mp4')]
+        if tag == 'video': self.assets += [a['poster']] + [a['data-src'] + end for end in ('.mp4', '.av1.mp4')]
         if tag == 'track': self.assets.append(a['src'])
         if tag == 'img' and 'alt' not in a: self.errors.append('Image lacks alt: ' + a.get('src', ''))
         if tag in ('title', 'h1') or tag == 'script' and a.get('type') == 'application/ld+json':
