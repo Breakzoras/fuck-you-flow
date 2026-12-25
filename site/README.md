@@ -11,6 +11,8 @@ The landing page. Three pages, no framework, no CDN, no build tooling beyond one
 | `wispr-flow-alternative/index.html` | The comparison page, written by hand |
 | `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt` | The usual furniture |
 | `assets/` | Icons, the social card, app screenshots and the four brand images |
+| `assets/film-<en or el>.*` | The film in the hero: `.mp4` for a computer, `-s.mp4` for a phone, `.jpg` still, `.vtt` subtitles |
+| `brand.py` | The logo in every header, from `../src/wordmark.json`, the file the app reads too |
 | `site.caddy` | The Caddy block the server imports. It lives at `/srv/fuckyouflow/`, one level ABOVE the web root |
 | `googlefde419ece67880c4.html`, `BingSiteAuth.xml` | Search engine ownership. Deleting either loses the verification |
 

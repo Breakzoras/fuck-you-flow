@@ -66,7 +66,9 @@ p{max-width:70ch}
    The Greek nav is the wide one and it was overlapping the logo at 1000px. */
 .top-in>*{min-width:0}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;white-space:nowrap}
-.brand img{width:32px;height:32px}
+.brand img{width:36px;height:36px}
+.wordmark{display:block;height:21px;width:auto}
+.wordmark .flow{fill:var(--acid-text)}
 /* the gap closes up before anything is lost. The Greek labels are the long ones,
    and the whole set needs about 860px, which is why the header gets a wider wrap
    than the page and the links go away below 1360px. */
@@ -79,7 +81,7 @@ color:var(--fg);background:none;border:1px solid var(--line);padding:9px 12px;cu
 .tools a:hover,#theme-toggle:hover{border-color:var(--coral);color:var(--coral-text)}
 
 /* hero */
-.hero{position:relative;padding:56px 0 130px;overflow:hidden;isolation:isolate}
+.hero{position:relative;padding:30px 0 130px;overflow:hidden;isolation:isolate}
 #ascii{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.4}
 #ascii canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gl-fallback{position:absolute;inset:0;z-index:0;display:none;
@@ -94,16 +96,14 @@ radial-gradient(ellipse 40% 36% at 74% 62%,rgba(200,240,150,.55),transparent 70%
 background:linear-gradient(var(--bg) 8%,transparent);z-index:1;pointer-events:none}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;
 background:linear-gradient(transparent,var(--bg));z-index:1;pointer-events:none}
-.hero .wrap{position:relative;z-index:2}
-.hero-copy{position:relative;isolation:isolate;text-align:center;max-width:62ch;margin:0 auto}
+.hero .wrap{position:relative;z-index:2;max-width:1400px}
+.hero-copy{position:relative;z-index:3;text-align:center}
 /* the characters stay a texture, the words stay readable */
-.hero-copy::before{content:"";position:absolute;z-index:-1;inset:-70px -150px -50px;
-background:radial-gradient(ellipse 62% 58% at 50% 48%,var(--bg) 42%,transparent 100%)}
-.badges{display:flex;justify-content:center;gap:10px;margin-bottom:32px;font-size:15px}
-.badges span{border:1px solid var(--line);padding:5px 12px;color:var(--muted);background:var(--bg)}
-.badges span:first-child{border-color:var(--coral);color:var(--coral-text)}
-h1{font-size:56px;line-height:1.08;font-weight:700;max-width:22ch;margin:0 auto 22px}
-.lead{font-size:21px;line-height:1.55;color:var(--muted);margin:0 auto 40px;max-width:62ch}
+.below{position:relative;isolation:isolate;margin:56px auto 0;text-align:center;max-width:62ch}
+.below::before{content:"";position:absolute;z-index:-1;inset:-40px -140px;
+background:radial-gradient(ellipse 60% 60% at 50% 50%,var(--bg) 55%,transparent 100%)}
+h1{font-size:clamp(34px,3.25vw,50px);line-height:1.08;font-weight:700;margin:0 0 20px}
+.lead{font-size:21px;line-height:1.55;color:var(--muted);margin:0 auto 26px;max-width:62ch}
 .cta{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;
 font:inherit;font-weight:700;text-decoration:none;border:1px solid var(--fg);color:var(--fg);
@@ -118,8 +118,6 @@ background:transparent}
 .btn-v{font-size:15px;font-weight:600;opacity:.82;margin-top:3px;letter-spacing:.01em}
 /* the four panes of the Windows mark, in the button's own ink */
 .winmark{margin-right:11px;flex:none}
-/* the reason the thing exists, said out loud */
-.kicker{color:var(--coral-text);font-size:16px;letter-spacing:.02em;margin-bottom:18px}
 .creed{max-width:760px;margin:0 auto;border-left:3px solid var(--coral);padding-left:30px}
 .creed p{font-size:19px;line-height:1.68;color:var(--muted);margin-bottom:20px}
 .creed .creed-lead{font-size:30px;line-height:1.34;color:var(--fg);font-weight:700;
@@ -128,12 +126,10 @@ margin-bottom:26px}
 .creed .creed-out{color:var(--acid-text);font-size:21px;margin-bottom:0;font-weight:700}
 .fine{font-size:15px;color:var(--muted);margin:22px auto 0}
 .likes{display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:17px;color:var(--ink,inherit)}.likes[hidden]{display:none}.likes svg{flex:0 0 auto;color:var(--coral,currentColor)}.likes b{font-weight:800}
-.linux-dl{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:22px}
-.linux-link{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:var(--fg);text-decoration:none;padding:8px 14px;border:1px solid var(--line);background:var(--bg)}
-.linux-link:hover{border-color:#E95420}
-.linux-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.hero .linux-link{gap:10px;padding:0 20px;border-color:var(--line);background:var(--bg)}
+.hero .linux-link:hover{border-color:#E95420}
 .ubuntu-mark{flex:none}
-.linux-new{margin:0;font-size:15px;color:var(--muted)}
+.linux-new{margin:0 auto;font-size:15px;color:var(--muted)}
 .linux-new a{color:inherit}
 .new-tag{display:inline-block;margin-right:8px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--coral);color:var(--coral-fg)}
 .fine a{color:var(--coral-text)}
@@ -145,23 +141,25 @@ padding:0 14px;border-bottom:1px solid #2a2a2a;color:#a3a3a3;font-size:15px}
 .frame-bar i{display:flex;gap:8px;font-style:normal}
 .frame-bar i b{width:10px;height:10px;border:1px solid #a3a3a3;display:block}
 .frame img{width:100%;height:auto;aspect-ratio:1280/820}
-.hero-frame{margin:52px auto 0;max-width:1120px;box-shadow:0 40px 120px var(--glow)}
-.listen{position:absolute;right:-28px;bottom:-28px;width:260px;height:84px;background:#000;
-border:1px solid #2a2a2a;padding:14px 16px;color:#f2f2f2;box-shadow:0 20px 50px rgba(0,0,0,.55);
-font-size:15px;z-index:3}
-.listen .st{display:flex;align-items:center;gap:10px;line-height:22px}
-.listen .dot{width:10px;height:10px;background:var(--coral);box-shadow:0 0 12px var(--coral);flex:none}
-.bars{display:flex;align-items:flex-end;gap:3px;height:24px;margin-top:8px}
-.bars b{display:block;width:5px;height:100%;background:#c8ff5a;transform-origin:bottom;
-transform:scaleY(var(--h));--h:.35}
-.bars b:nth-child(2n){--h:.6}.bars b:nth-child(3n){--h:.85}
-.bars b:nth-child(5n){--h:1}.bars b:nth-child(7n){--h:.5}
-@media (prefers-reduced-motion:no-preference){
-.bars b{animation:wave 1.1s ease-in-out infinite alternate}
-.bars b:nth-child(2n){animation-delay:-.2s}.bars b:nth-child(3n){animation-delay:-.45s}
-.bars b:nth-child(5n){animation-delay:-.7s}.bars b:nth-child(7n){animation-delay:-.9s}
-}
-@keyframes wave{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+/* the film: title, buttons and the whole picture fit the first screen (65 the header,
+   30 above the title, 172 title and buttons, 60 the bar, 26 of air) */
+.film{position:relative;isolation:isolate;margin:28px auto 0;width:min(100%,calc((100vh - 353px)*16/9));min-width:min(100%,560px)}
+.film-screen{position:relative;aspect-ratio:16/9;background:#000;border:1px solid #2a2a2a;overflow:hidden}
+.film video{width:100%;height:100%;display:block;object-fit:cover;background:#000}
+.film-tap{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;cursor:pointer}
+.film-bar{display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 10px;background:#0c0c0c;color:#f2f2f2;border:1px solid #2a2a2a;border-top:0;text-align:left}
+.film-bar button{font:inherit;cursor:pointer;color:#f2f2f2;background:none;border:1px solid #3a3a3a;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:10px;flex:none;padding:0 11px}
+.film-bar button:hover{border-color:#c8ff5a;color:#c8ff5a}
+.film-bar button:focus-visible{outline:3px solid #c8ff5a;outline-offset:2px}
+.film-bar .film-sound{background:#c8ff5a;color:#0c0c0c;border-color:#c8ff5a;font-weight:700;padding:0 18px}
+.film-bar .film-sound:hover{background:#8fd400;color:#0c0c0c}
+.film.loud .film-sound{background:none;color:#f2f2f2;border-color:#3a3a3a}
+.film-cap{flex:1;min-width:0;font-size:17px;line-height:1.3;color:#f2f2f2}
+.film-sound .s{display:none}
+/* its colours, live, on the page around it. A light page takes a soft shadow instead */
+.film-glow{position:absolute;z-index:-1;left:-7%;top:-9%;width:114%;height:116%;filter:blur(64px) saturate(1.5);opacity:.75;pointer-events:none}
+html[data-theme="light"] .film-glow{display:none}
+html[data-theme="light"] .film{box-shadow:0 30px 110px var(--glow)}
 /* The screenshots turn toward the mouse and float when left alone (Lu,
    11 September 2026). The script at the end of the page sets the numbers. */
 @media (prefers-reduced-motion:no-preference){
@@ -363,10 +361,15 @@ background:var(--bg);border:1px solid var(--line);padding:18px 20px;z-index:60}
 }
 
 @media (max-width:900px){
-.top-in{grid-template-columns:auto auto;gap:14px;padding:10px 0}
+.top-in{grid-template-columns:auto auto;gap:14px;padding:10px 24px}
 .nav{display:none}
-.hero{padding:40px 0 96px}
-h1{font-size:38px}.lead{font-size:19px}
+.hero{padding:26px 0 96px}
+.hero .cta{margin-bottom:22px}.hero .btn-coral,.hero .linux-link{display:none}
+.film{width:calc(100% + 48px);margin:0 -24px}
+.film-cap{font-size:16px}.film-bar{gap:8px;padding:7px 8px}.film-bar .film-sound{padding:0 13px}
+.film-sound .l{display:none}.film-sound .s{display:inline}
+.below::before{inset:-20px -24px}
+h1{font-size:34px}.lead{font-size:19px}
 h2{font-size:29px}.row h2{font-size:26px}
 section{padding:64px 0}
 .row,.key,.two,.close{grid-template-columns:1fr;gap:32px}
@@ -376,52 +379,9 @@ table.bill td:first-child{width:auto}
 .th-ico{width:56px;height:56px;border-radius:12px;margin-right:4px}
 .row.flip .txt{order:0}
 .rows{gap:64px;margin-top:64px}
-.listen{right:0;bottom:-20px;transform:scale(.92);transform-origin:bottom right}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-/* The reel: on a phone the 26 second video plays muted in a small card at the right
-   edge, halfway down the screen, and a tap opens it large with sound (Lu, 27 September
-   2026). The script at the end of the page builds it on phones alone, so a computer
-   never fetches the video. The card is fixed and moves with transform only, so the
-   page never shifts under it, and it sits beneath the header, so the menu opens over
-   it. Inside the card the picture is always dark, so its controls keep their own dark
-   and green in both themes. The sound button sits on the lower edge of the picture,
-   which keeps the card short enough to fit between the headline and the download
-   button. */
-.reel{position:fixed;top:0;right:12px;z-index:40;display:flex;flex-direction:column;
-align-items:flex-end;gap:6px;pointer-events:none;
-transform:translateY(var(--reel-y,0px));opacity:0;visibility:hidden}
-.reel.reel-on{opacity:1;visibility:visible}
-.reel.reel-on>*{pointer-events:auto}
-.reel-box{position:relative;width:min(33vw,140px);aspect-ratio:9/16;background:#000;
-border:1px solid var(--line);border-radius:14px;overflow:hidden;
-box-shadow:0 14px 36px rgba(0,0,0,.55),0 20px 56px var(--glow)}
-html[data-theme="light"] .reel-box{box-shadow:0 14px 36px rgba(0,0,0,.28),0 20px 56px var(--glow)}
-.reel video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
-.reel button{font:inherit;cursor:pointer;border:0;padding:0}
-.reel button:focus-visible{outline:3px solid #c8ff5a;outline-offset:-3px}
-.reel .reel-open,.reel .reel-x,.reel .reel-sound{position:absolute}
-.reel .reel-open{inset:0;width:100%;height:100%;background:none;border-radius:inherit}
-.reel .reel-sound{left:5px;right:5px;bottom:5px;min-height:44px;display:flex;align-items:center;
-justify-content:center;gap:6px;padding:5px 8px;font-size:14px;font-weight:700;line-height:1.15;
-text-align:center;color:#0c0c0c;background:#c8ff5a;border-radius:10px}
-.reel .reel-sound:focus-visible{outline-color:#0c0c0c;outline-offset:-5px}
-.reel-sound svg{flex:none}
-.reel-sound span{text-wrap:balance}
-.reel .reel-x{top:0;right:0;width:44px;height:44px;display:flex;align-items:center;
-justify-content:center;background:none;color:#f2f2f2}
-.reel-x i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;
-border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.3)}
-.reel-dim{position:fixed;inset:0;z-index:89;background:rgba(0,0,0,.84)}
-.reel.reel-big{z-index:90;top:50%;left:50%;right:auto;transform:translate(-50%,-50%)}
-.reel-big .reel-box{border-radius:12px;width:min(92vw,calc(86vh*9/16));width:min(92vw,calc(86svh*9/16))}
-.reel-big .reel-open,.reel-big .reel-sound{display:none}
-@media (prefers-reduced-motion:no-preference){
-.reel{translate:0 14px;transition:opacity .35s ease,translate .35s ease,visibility .35s}
-.reel.reel-on{translate:0 0}
-}
-@media print{.reel,.reel-dim{display:none}}
 </style>
 </head>
 <body>
@@ -429,7 +389,7 @@ border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="/"><img src="../assets/icon-64.png" alt="" width="32" height="32">Fuck You Flow</a>
+    {{BRAND}}
     <button class="nav-btn" id="nav-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav class="nav" id="site-nav" aria-label="Navigation"><a href="/#features">Features</a><a href="/#why">Why free</a><a href="/#speed">Speed</a><a href="/guides/">Guides</a><a href="/wispr-flow-alternative/">vs Wispr Flow</a><a href="/changelog/">Changelog</a><a href="/#faq">Questions</a></nav>
     <div class="tools">
       <a href="/el/" hreflang="el" lang="el">ΕΛ</a>
@@ -444,34 +404,40 @@ border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.
   <div class="gl-fallback" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-copy">
-      <p class="kicker">Your voice. Your computer. No subscription.</p>
-      <div class="badges"><span>beta</span><span>Windows</span><span>Ubuntu Linux</span></div>
       <h1 id="h1">Free voice to text for Windows.</h1>
-      <p class="lead">Speak, and it types. FU Flow turns your speech into text in any Windows app with local Whisper: English, Greek and 97 more languages, auto-detected. No subscription, no weekly word cap and no account for local dictation. Built by Luram AI Agency in Thessaloniki.</p>
       <div class="cta">
         <a class="btn btn-acid" href="{{DOWNLOAD}}"><svg class="winmark" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"/></svg><span class="btn-l"><span class="btn-t">Download for Windows</span><small class="btn-v">Version {{VERSION}}</small></span></a>
+        <a class="btn linux-link" href="{{LINUX_DEB}}"><!-- The official Ubuntu logo, as Canonical ships it in Ubuntu (base-files, /usr/share/pixmaps/ubuntu-logo.svg). Ubuntu is a trademark of Canonical Ltd. --><svg class="ubuntu-mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><rect fill="#e95420" width="32" height="32"/><g fill="#fff"><circle cx="7.18" cy="15.82" r="3.35"/><circle cx="21.1" cy="8.48" r="3.35"/><path d="M14.73,24.42a8.08,8.08,0,0,1-5.55-4.25,4.83,4.83,0,0,1-2.85.35,10.87,10.87,0,0,0,7.85,6.58,11,11,0,0,0,2.37.25,4.71,4.71,0,0,1-1-2.8A2.89,2.89,0,0,1,14.73,24.42Z"/><circle cx="20.35" cy="24.45" r="3.35"/><path d="M25,23.23a11,11,0,0,0,.55-12.83,4.85,4.85,0,0,1-1.88,2.2,8.22,8.22,0,0,1,.78,5.55,8.08,8.08,0,0,1-1.05,2.6A4.58,4.58,0,0,1,25,23.23Z"/><path d="M6.9,11h.25a4.65,4.65,0,0,1,1,.1,4.84,4.84,0,0,1,1.52.63,8.12,8.12,0,0,1,6.58-3.52,6.42,6.42,0,0,1,.1-.75,4.63,4.63,0,0,1,.92-1.95A11,11,0,0,0,6.9,11Z"/></g></svg><span class="linux-t">Ubuntu Linux</span></a>
         <a class="btn btn-coral" href="https://github.com/Breakzoras/fuck-you-flow">Read the code</a>
       </div>
+    </div>
+
+    <!-- The film. No autoplay attribute: the script at the end of the page starts it,
+         muted, so a reader who asked for less motion or less data gets the still. -->
+    <figure class="film" id="film" aria-label="The FU Flow film">
+      <canvas class="film-glow" width="48" height="27" aria-hidden="true"></canvas>
+      <div class="film-screen">
+        <video muted playsinline preload="none" width="1280" height="720" poster="../assets/film-{{LANG}}.jpg" data-src="../assets/film-{{LANG}}" aria-label="The FU Flow film"><track kind="captions" srclang="{{LANG}}" label="{{LANG_NAME}}" src="../assets/film-{{LANG}}.vtt"></video>
+        <button class="film-tap" type="button" tabindex="-1" aria-hidden="true"></button>
+      </div>
+      <figcaption class="film-bar">
+        <button class="film-play" type="button"></button>
+        <p class="film-cap"></p>
+        <button class="film-sound" type="button"></button>
+        <button class="film-full" type="button"></button>
+      </figcaption>
+    </figure>
+
+    <div class="below">
+      <p class="lead">Speak, and it types. FU Flow turns your speech into text in any Windows app with local Whisper: English, Greek and 97 more languages, auto-detected. No subscription, no weekly word cap and no account for local dictation. Built by Luram AI Agency in Thessaloniki.</p>
+      <p class="linux-new"><span class="new-tag">New</span>Now on Ubuntu Linux: 22.04 or newer, as a <a href="{{LINUX_DEB}}">.deb</a> or an <a href="{{LINUX_APPIMAGE}}">AppImage</a>.</p>
       <!-- The thumbs up people press inside the app (0.9.19). The server gives the
            number only from 25 up; until then, and whenever it cannot be reached,
            the line stays hidden. -->
       <p class="likes" id="likes" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg><span><b id="likes-n"></b> people gave FU Flow a thumbs up inside the app.</span></p>
       <script>(function(){try{fetch("/api/vote/count",{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(typeof d.count!=="number"||d.count<25)return;var n=document.getElementById("likes-n"),p=document.getElementById("likes");n.textContent=d.count.toLocaleString(document.documentElement.lang||"en");p.hidden=false}).catch(function(){})}catch(e){}})();</script>
-      <div class="linux-dl">
-        <a class="linux-link" href="{{LINUX_DEB}}"><!-- The official Ubuntu logo, as Canonical ships it in Ubuntu (base-files, /usr/share/pixmaps/ubuntu-logo.svg). Ubuntu is a trademark of Canonical Ltd. --><svg class="ubuntu-mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><rect fill="#e95420" width="32" height="32"/><g fill="#fff"><circle cx="7.18" cy="15.82" r="3.35"/><circle cx="21.1" cy="8.48" r="3.35"/><path d="M14.73,24.42a8.08,8.08,0,0,1-5.55-4.25,4.83,4.83,0,0,1-2.85.35,10.87,10.87,0,0,0,7.85,6.58,11,11,0,0,0,2.37.25,4.71,4.71,0,0,1-1-2.8A2.89,2.89,0,0,1,14.73,24.42Z"/><circle cx="20.35" cy="24.45" r="3.35"/><path d="M25,23.23a11,11,0,0,0,.55-12.83,4.85,4.85,0,0,1-1.88,2.2,8.22,8.22,0,0,1,.78,5.55,8.08,8.08,0,0,1-1.05,2.6A4.58,4.58,0,0,1,25,23.23Z"/><path d="M6.9,11h.25a4.65,4.65,0,0,1,1,.1,4.84,4.84,0,0,1,1.52.63,8.12,8.12,0,0,1,6.58-3.52,6.42,6.42,0,0,1,.1-.75,4.63,4.63,0,0,1,.92-1.95A11,11,0,0,0,6.9,11Z"/></g></svg><span class="linux-t">Download for Ubuntu Linux</span></a>
-        <p class="linux-new"><span class="new-tag">New</span>Now on Ubuntu Linux: 22.04 or newer, as a .deb or an <a href="{{LINUX_APPIMAGE}}">AppImage</a>.</p>
-      </div>
       <p class="fine">Windows 10 and 11. Version {{VERSION}} beta. {{SIZE}} with the speech models included. Local dictation works offline after setup. MIT license. The SHA256 checksum is on the <a href="{{RELEASE}}">release page</a>. What changed in each version is on the <a href="/changelog/">changelog</a>.</p>
       <p class="fine">Speed depends on your graphics card: the more modern the card, the faster FU Flow runs. On older cards and on computers without one, it runs on the processor, more slowly.</p>
-    </div>
-
-    <div class="frame hero-frame">
-      <div class="frame-bar"><span>Fuck You Flow</span><i aria-hidden="true"><b></b><b></b><b></b></i></div>
-      <img src="../assets/1-home.png" width="1280" height="820" alt="The Fuck You Flow home screen: the large-v3 engine on the GPU, the right Alt key for start and stop, words dictated today and the last five transcripts.">
-      <div class="listen" role="img" aria-label="The listening window: a coral dot, Listening 4.2 s, and a green waveform.">
-        <div class="st"><span class="dot"></span><span>Listening 4.2 s</span></div>
-        <div class="bars" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
-      </div>
     </div>
   </div>
 </section>
@@ -648,7 +614,7 @@ border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.
     </div>
     <div class="tbl">
       <table class="bill">
-        <thead><tr><th scope="col">Feature</th><th scope="col"><span class="th-name"><span class="th-txt">Wispr Flow<span class="price-tag">Pro: 12 to 15 dollars a month</span></span><img class="th-ico" src="../assets/wispr-flow-icon.png" width="96" height="96" alt="Wispr Flow icon" loading="lazy"></span></th><th scope="col"><span class="th-name"><span class="th-txt">Fuck You Flow<span class="price-tag">Free local dictation</span></span><img class="th-ico" src="../assets/icon-256.png" width="96" height="96" alt="Fuck You Flow icon" loading="lazy"></span></th></tr></thead>
+        <thead><tr><th scope="col">Feature</th><th scope="col"><span class="th-name"><span class="th-txt">Wispr Flow<span class="price-tag">Pro: 12 to 15 dollars a month</span></span><img class="th-ico" src="../assets/wispr-flow-icon.png" width="96" height="96" alt="Wispr Flow icon" loading="lazy"></span></th><th scope="col"><span class="th-name"><span class="th-txt">Fuck You Flow<span class="price-tag">Free local dictation</span></span><img class="th-ico" src="../assets/icon-256.png?v={{ICON_V}}" width="96" height="96" alt="Fuck You Flow icon" loading="lazy"></span></th></tr></thead>
         <tbody>
           <tr><td>Price</td><td>Free desktop plan; paid Pro for unlimited dictation</td><td>Current local app: free under MIT</td></tr>
           <tr><td>Words per week</td><td>2,000 on the free desktop plan</td><td>As many as you can say</td></tr>
@@ -1254,255 +1220,83 @@ border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.
 })();
 </script>
 <script>
-/* The reel (Lu, 27 September 2026). On a phone, a second and a half after the page
-   has loaded, the 26 second video appears in a small card and plays muted, the only
-   way a browser lets a video start by itself. The green button on the card turns the
-   sound on in place. A tap on the picture opens it large, with sound and the browser's own
-   controls; Escape or a tap outside brings back the small card, and the cross closes
-   it for the rest of the visit. The card rests at the right edge, halfway down the
-   screen, and keeps clear of the headline and the download buttons: when one of them
-   reaches it, the card steps to the nearest free height, and it waits out of sight
-   (and silent) when no height is free. A computer or a wide window runs none of this
-   and never fetches the video. With reduced motion or data saver on, the
-   card shows the still picture and plays only when tapped. */
+/* The film in the hero (Lu, 25 December 2026). It starts muted, the only way a browser
+   lets a video start by itself, with the words written underneath. The green button
+   starts it over with sound. Out of view a muted film pauses. A phone gets the small
+   file. With reduced motion or data saver on it stays a still until someone presses
+   play, and nothing but the picture is fetched. */
 (function () {
-  if (!window.matchMedia || !document.querySelector) return;
-  var KEY = "fyf-reel";
-  var T = { sound: "Tap for sound", play: "Tap to play", mute: "Mute", close: "Close video",
-            open: "Watch it larger, with sound", name: "FU Flow video" };
-  var phone = window.matchMedia("(max-width: 768px) and (pointer: coarse)");
-  var hdr = document.querySelector(".top");
-  // what the card must never cover: the headline and the two download buttons
-  var guards = [].slice.call(document.querySelectorAll("#h1, .hero .btn-acid, .linux-link"));
-  var card, video, dim, pill, openBtn, xBtn, raf = 0, due = false, big = false, still = false;
-
-  function shut() {
-    try { return sessionStorage.getItem(KEY) === "closed"; } catch (e) { return false; }
+  var box = document.getElementById("film");
+  if (!box || !window.IntersectionObserver) return;
+  var T = { sound: "Watch with sound", brief: "Sound", mute: "Mute", play: "Play", pause: "Pause", full: "Full screen" };
+  var q = function (s) { return box.querySelector(s); };
+  var v = q("video"), cap = q(".film-cap"), pp = q(".film-play"), snd = q(".film-sound"), full = q(".film-full");
+  var P = {
+    pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>',
+    play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+    snd: '<path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2"/>'
+  };
+  var icon = function (n) { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' + P[n] + "</svg>"; };
+  var net = navigator.connection;
+  var held = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(net && net.saveData);
+  var seen = false, ready = false, raf = 0, k = 0, ctx = q(".film-glow").getContext("2d");
+  var track = v.textTracks[0];
+  if (track) {
+    track.mode = "hidden";
+    track.oncuechange = function () { var c = track.activeCues; cap.textContent = c && c.length ? c[0].text : ""; };
   }
-  if (shut()) return;
+  v.muted = true;
 
-  function icon(fill, stroke) {
-    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "18");
-    svg.setAttribute("height", "18");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
-    if (fill) {
-      var f = document.createElementNS(ns, "path");
-      f.setAttribute("d", fill);
-      f.setAttribute("fill", "currentColor");
-      svg.appendChild(f);
-    }
-    if (stroke) {
-      var s = document.createElementNS(ns, "path");
-      s.setAttribute("d", stroke);
-      s.setAttribute("fill", "none");
-      s.setAttribute("stroke", "currentColor");
-      s.setAttribute("stroke-width", "2.2");
-      s.setAttribute("stroke-linecap", "round");
-      svg.appendChild(s);
-    }
-    return svg;
+  function ui() {
+    pp.innerHTML = icon(v.paused ? "play" : "pause");
+    pp.setAttribute("aria-label", v.paused ? T.play : T.pause);
+    snd.innerHTML = icon("snd") + (v.muted ? '<span class="l">' + T.sound + '</span><span class="s">' + T.brief + "</span>" : "<span>" + T.mute + "</span>");
+    snd.setAttribute("aria-label", v.muted ? T.sound : T.mute);
+    box.classList.toggle("loud", !v.muted);
+    v.loop = v.muted;
   }
-  var SPEAKER = "M3 9v6h4l5 4V5L7 9H3z";
-
-  function button(cls, label) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = cls;
-    if (label) b.setAttribute("aria-label", label);
-    return b;
+  function go() {
+    if (!v.src) v.src = v.getAttribute("data-src") + (Math.min(screen.width, innerWidth) <= 900 ? "-s" : "") + ".mp4";
+    var p = v.play();
+    if (p && p.catch) p.catch(ui);
   }
-
-  // The pill says what a tap on it will do next.
-  function label() {
-    if (!pill) return;
-    while (pill.firstChild) pill.removeChild(pill.firstChild);
-    var text = document.createElement("span");
-    if (still) {
-      pill.appendChild(icon("M8 5v14l11-7z"));
-      text.textContent = T.play;
-    } else if (video.muted) {
-      pill.appendChild(icon(SPEAKER, "M16 9.5l5 5M21 9.5l-5 5"));
-      text.textContent = T.sound;
-    } else {
-      pill.appendChild(icon(SPEAKER, "M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"));
-      text.textContent = T.mute;
-    }
-    pill.appendChild(text);
+  function sound() {
+    if (v.muted) { v.muted = false; held = false; if (v.readyState) v.currentTime = 0; go(); }
+    else v.muted = true;
+    ui();
   }
+  function toggle() { if (v.paused) { held = false; go(); } else { held = true; v.pause(); } }
+  pp.onclick = toggle;
+  snd.onclick = sound;
+  q(".film-tap").onclick = function () { if (v.muted) sound(); else toggle(); };
+  full.innerHTML = icon("full");
+  full.setAttribute("aria-label", T.full);
+  full.onclick = function () {
+    if (v.muted) sound();
+    if (v.requestFullscreen) v.requestFullscreen(); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  };
+  // full screen shows the picture alone, so the words move onto it
+  document.addEventListener("fullscreenchange", function () { if (track) track.mode = document.fullscreenElement === v ? "showing" : "hidden"; });
+  v.onplay = v.onpause = v.onvolumechange = ui;
+  v.onended = function () { v.muted = true; v.currentTime = 0; go(); };
 
-  function play() {
-    var p = video.play();
-    // Low Power Mode on an iPhone refuses even a muted start. Then the card keeps
-    // the still picture and waits for a tap.
-    if (p && p.catch) p.catch(function (e) {
-      if (card && !big && e && e.name === "NotAllowedError") { still = true; label(); }
-    });
-  }
-
-  function kick() { if (!raf) raf = requestAnimationFrame(place); }
-
-  // Halfway down the screen when that height is free. Otherwise the free height
-  // nearest to it, between the header and the bottom edge. Each guard that shares
-  // the card's column rules out the heights where the two would touch; the best
-  // free height is then the middle itself or the edge of one of those bands.
-  function place() {
+  function glow() {
     raf = 0;
-    if (!card || big) return;
-    if (!phone.matches) { card.classList.remove("reel-on"); return; }
-    var w = card.offsetWidth, h = card.offsetHeight, vh = window.innerHeight;
-    var right = document.documentElement.clientWidth - 12, left = right - w;
-    var lo = (hdr ? Math.max(0, hdr.getBoundingClientRect().bottom) : 0) + 12;
-    var hi = vh - 12 - h;
-    var want = Math.max(lo, Math.min(hi, (vh - h) / 2));
-    var bands = [], picks = [want], y = null, i, j;
-    for (i = 0; i < guards.length; i++) {
-      var r = guards[i].getBoundingClientRect();
-      if (!r.width || r.right <= left - 8 || r.left >= right + 8) continue;
-      bands.push([r.top - h - 8, r.bottom + 8]);
-      picks.push(r.top - h - 8, r.bottom + 8);
-    }
-    for (i = 0; i < picks.length; i++) {
-      var c = picks[i], free = c >= lo && c <= hi;
-      for (j = 0; free && j < bands.length; j++) if (c > bands[j][0] && c < bands[j][1]) free = false;
-      if (free && (y === null || Math.abs(c - want) < Math.abs(y - want))) y = c;
-    }
-    if (y === null) {
-      // Out of sight means out of hearing too: a hidden card cannot be muted by hand.
-      if (!video.muted) { video.muted = true; label(); }
-      card.classList.remove("reel-on");
-      return;
-    }
-    card.style.setProperty("--reel-y", Math.round(y) + "px");
-    card.classList.add("reel-on");
+    if (!seen || v.paused) return;
+    if (++k % 4 === 0 && v.readyState > 1 && document.documentElement.getAttribute("data-theme") !== "light") ctx.drawImage(v, 0, 0, 48, 27);
+    raf = requestAnimationFrame(glow);
   }
-
-  function grow() {
-    big = true;
-    video.muted = false;
-    video.controls = true;
-    video.removeAttribute("aria-hidden");
-    video.setAttribute("preload", "auto");
-    play();
-    card.classList.add("reel-big");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    dim.hidden = false;
-    xBtn.focus();
-  }
-
-  function shrink() {
-    big = false;
-    video.controls = false;
-    video.muted = true;
-    video.setAttribute("aria-hidden", "true");
-    if (still) video.pause();
-    card.classList.remove("reel-big");
-    card.setAttribute("role", "region");
-    card.removeAttribute("aria-modal");
-    dim.hidden = true;
-    label();
-    place();
-    openBtn.focus();
-  }
-
-  function close() {
-    try { sessionStorage.setItem(KEY, "closed"); } catch (e) {}
-    var inside = card.contains(document.activeElement);
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    card.parentNode.removeChild(card);
-    dim.parentNode.removeChild(dim);
-    window.removeEventListener("scroll", kick);
-    window.removeEventListener("resize", kick);
-    document.removeEventListener("keydown", keys);
-    card = null;
-    big = false;
-    if (inside && document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  }
-
-  function keys(e) {
-    if (!big) return;
-    if (e.key === "Escape") { e.preventDefault(); shrink(); return; }
-    if (e.key === "Tab") {
-      var f = [video, xBtn], i = f.indexOf(document.activeElement);
-      e.preventDefault();
-      f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
-    }
-  }
-
-  function show() {
-    if (card || shut() || !phone.matches) return;
-    still = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-            !!(navigator.connection && navigator.connection.saveData);
-    card = document.createElement("div");
-    card.className = "reel";
-    card.setAttribute("role", "region");
-    card.setAttribute("aria-label", T.name);
-    video = document.createElement("video");
-    // muted and playsinline go on as attributes before the source, or an iPhone
-    // opens the video full screen and refuses to start it.
-    video.setAttribute("muted", "");
-    video.muted = true;
-    video.setAttribute("playsinline", "");
-    video.setAttribute("loop", "");
-    video.setAttribute("preload", "none");
-    video.setAttribute("aria-hidden", "true");
-    video.setAttribute("poster", "../assets/reel-poster.jpg");
-    if (!still) video.setAttribute("autoplay", "");
-    video.setAttribute("src", "../assets/reel.mp4");
-    openBtn = button("reel-open", T.open);
-    pill = button("reel-sound");
-    xBtn = button("reel-x", T.close);
-    var ring = document.createElement("i");
-    ring.appendChild(icon(null, "M7 7l10 10M17 7L7 17"));
-    xBtn.appendChild(ring);
-    var box = document.createElement("div");
-    box.className = "reel-box";
-    box.appendChild(video);
-    box.appendChild(openBtn);
-    box.appendChild(pill);
-    box.appendChild(xBtn);
-    card.appendChild(box);
-    dim = document.createElement("div");
-    dim.className = "reel-dim";
-    dim.hidden = true;
-    document.body.appendChild(dim);
-    document.body.appendChild(card);
-    label();
-
-    openBtn.addEventListener("click", grow);
-    pill.addEventListener("click", function () {
-      if (still) { grow(); return; }
-      video.muted = !video.muted;
-      if (video.paused) play();
-      label();
-    });
-    xBtn.addEventListener("click", close);
-    dim.addEventListener("click", shrink);
-    document.addEventListener("keydown", keys);
-    window.addEventListener("scroll", kick, { passive: true });
-    window.addEventListener("resize", kick);
-
-    place();
-    if (!still) { video.setAttribute("preload", "auto"); play(); }
-  }
-
-  // Phone turned sideways past the limit: hide and pause. Back upright: return.
-  function turn() {
-    if (!card) { if (due) show(); return; }
-    if (phone.matches) { if (!still && !big && video.paused) play(); kick(); }
-    else { if (big) shrink(); video.pause(); card.classList.remove("reel-on"); }
-  }
-  if (phone.addEventListener) phone.addEventListener("change", turn);
-  else if (phone.addListener) phone.addListener(turn);
-
-  function wait() { setTimeout(function () { due = true; show(); }, 1500); }
-  if (document.readyState === "complete") wait();
-  else window.addEventListener("load", wait);
+  v.addEventListener("playing", function () { if (!raf) raf = requestAnimationFrame(glow); });
+  function look() { if (ready && seen && !held && v.paused) go(); }
+  new IntersectionObserver(function (e) {
+    seen = e[e.length - 1].isIntersecting;
+    if (seen) { look(); if (!raf) raf = requestAnimationFrame(glow); }
+    else if (v.muted) v.pause();
+  }, { threshold: .15 }).observe(box);
+  function start() { ready = true; look(); }
+  if (document.readyState === "complete") start(); else addEventListener("load", start);
+  ui();
 })();
 </script>
 <script>(function(){function go(){var b=document.getElementById('nav-btn'),n=document.getElementById('site-nav');if(!b||!n)return;b.addEventListener('click',function(){var o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));n.classList.toggle('open',!o);});n.addEventListener('click',function(e){if(e.target.tagName==='A'){b.setAttribute('aria-expanded','false');n.classList.remove('open');}});}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',go);}else{go();}})();</script>

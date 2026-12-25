@@ -2,7 +2,7 @@
 
 NSIS wants BMP files at fixed sizes: a 150x57 banner at the top of every page
 and a 164x314 panel on the welcome and finish pages. Both are drawn from the
-app icon on the same black ground the app uses.
+app icon's hand on the same black ground the app uses.
 
 Run from the project root: python design/make_nsis_art.py
 """
@@ -11,26 +11,17 @@ import os
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ICON = os.path.join(ROOT, "design", "icon-fu-dark.png")
+HAND = os.path.join(ROOT, "design", "hand.png")  # from make_icon_fu.py
 OUT = os.path.join(ROOT, "src-tauri", "icons")
 BG = (12, 12, 12)
 ACCENT = (200, 255, 90)
 
 
 def load_mark(size):
-    """The white hand alone, without its black tile: the installer pages are
-    already black, so the tile would read as a square hole."""
-    im = Image.open(ICON).convert("RGBA")
-    bbox = im.split()[3].getbbox()
-    im = im.crop(bbox)
-    # keep the light pixels, drop the dark tile
-    px = im.load()
-    w, h = im.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            px[x, y] = (255, 255, 255, a if (r + g + b) > 250 else 0)
-    hand = im.crop(im.split()[3].getbbox())
+    """The hand alone, without its black tile: the installer pages are already
+    black, so the tile would read as a square hole."""
+    hand = Image.open(HAND).convert("RGBA")
+    hand = hand.crop(hand.getchannel("A").getbbox())
     ratio = min(size / hand.width, size / hand.height)
     return hand.resize((max(1, int(hand.width * ratio)), max(1, int(hand.height * ratio))), Image.LANCZOS)
 

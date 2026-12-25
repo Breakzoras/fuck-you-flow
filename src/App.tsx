@@ -22,6 +22,7 @@ import { withTimeout } from "./async";
 import { testBuildStamp } from "./testBuild";
 import logoOnDark from "./assets/luram-logo-on-dark.png";
 import logoOnLight from "./assets/luram-logo-on-light.png";
+import { Wordmark } from "./Wordmark";
 
 const LURAM_URL = "https://luram.gr/?utm_source=fuflow&utm_medium=app&utm_campaign=credits";
 const GITHUB_URL = "https://github.com/Breakzoras/fuck-you-flow";
@@ -289,14 +290,7 @@ export default function App() {
       <div className="layout">
         <nav className="nav" aria-label="Main">
           <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <i style={{ height: 10 }} /><i style={{ height: 18 }} /><i style={{ height: 24 }} /><i style={{ height: 14 }} />
-            </div>
-            <span className="brand-name">
-              {t("app").split(" ").map((w, i) => (
-                <span key={i} className={i === 1 ? "accent" : ""}>{w}{i < t("app").split(" ").length - 1 ? " " : ""}</span>
-              ))}
-            </span>
+            <Wordmark label={t("app")} />
             {TEST_BUILD && (
               <span className="test-build">
                 <b>{t("test_build")}</b>

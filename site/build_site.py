@@ -15,6 +15,7 @@ import os
 import re
 import sys
 
+import brand
 import llms_source
 import site_nav
 from site_data import LINUX_VERSION, LINUX_DEB, LINUX_APPIMAGE
@@ -31,9 +32,7 @@ OUT_SITEMAP = os.path.join(HERE, "sitemap.xml")
 
 # ---------------------------------------------------------------- head blocks
 
-COMMON_LINKS = """<link rel="icon" href="/assets/favicon.ico" sizes="48x48">
-<link rel="icon" href="/assets/icon-64.png" type="image/png" sizes="64x64">
-<link rel="apple-touch-icon" href="/assets/icon-180.png">
+COMMON_LINKS = """{icons}
 <link rel="alternate" hreflang="en" href="{base}/">
 <link rel="alternate" hreflang="el" href="{base}/el/">
 <link rel="alternate" hreflang="x-default" href="{base}/">
@@ -45,7 +44,8 @@ COMMON_LINKS = """<link rel="icon" href="/assets/favicon.ico" sizes="48x48">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{og_alt}">
-<meta name="twitter:card" content="summary_large_image">""".format(base=BASE, og=OG_IMAGE, og_alt=OG_ALT)
+<meta name="twitter:card" content="summary_large_image">""".format(
+    icons="\n".join((brand.FAVICON, brand.ICON_64, brand.APPLE_ICON)), base=BASE, og=OG_IMAGE, og_alt=OG_ALT)
 
 HEAD_EN = """<title>Replaces Wispr Flow: Free Voice to Text for Windows | FU Flow</title>
 <meta name="description" content="Free voice to text for Windows 10 and 11. Talk and it types in any app: offline speech to text and voice typing with local Whisper. No subscription or word limit.">
@@ -299,9 +299,8 @@ TR = [('Skip to content', 'Στο περιεχόμενο'),
   'Windows με τοπικό Whisper. Χωρίς συνδρομή, εβδομαδιαίο όριο λέξεων ή λογαριασμό για τοπική υπαγόρευση. '
   'Από τη Luram AI Agency στη Θεσσαλονίκη.'),
  ('Download for Windows', 'Κατεβάστε το για Windows'),
- ('<span class="linux-t">Download for Ubuntu Linux</span>', '<span class="linux-t">Κατεβάστε το για Ubuntu Linux</span>'),
- ('<span class="new-tag">New</span>Now on Ubuntu Linux: 22.04 or newer, as a .deb or an ',
-  '<span class="new-tag">Νέο</span>Τώρα και σε Ubuntu Linux: 22.04 ή νεότερο, ως .deb ή '),
+ ('<span class="new-tag">New</span>Now on Ubuntu Linux: 22.04 or newer, as a <a href="{{LINUX_DEB}}">.deb</a> or an ',
+  '<span class="new-tag">Νέο</span>Τώρα και σε Ubuntu Linux: 22.04 ή νεότερο, ως <a href="{{LINUX_DEB}}">.deb</a> ή '),
  ('<small class="btn-v">Version {{VERSION}}</small>', '<small class="btn-v">Έκδοση {{VERSION}}</small>'),
  ('>Read the code</a>', '>Δείτε τον κώδικα</a>'),
  ('Version {{VERSION}} beta. {{SIZE}} with the speech models included. Local dictation works offline after '
@@ -311,10 +310,6 @@ TR = [('Skip to content', 'Στο περιεχόμενο'),
  ('. What changed in each version is on the <a href="/changelog/">changelog</a>.',
   '. Τι άλλαξε σε κάθε έκδοση βρίσκεται στο <a href="/el/changelog/">ιστορικό αλλαγών</a>.'),
  ('>release page</a>', '>σελίδα της έκδοσης</a>'),
- ('The listening window: a coral dot, Listening 4.2 s, and a green waveform.',
-  'Το παράθυρο ακρόασης: μια κοραλί τελεία, Ακούει 4,2 δ και μια πράσινη κυματομορφή.'),
- ('Listening 4.2 s', 'Ακούει 4,2 δ'),
- ('Your voice. Your computer. No subscription.', 'Η φωνή σας. Ο υπολογιστής σας. Χωρίς συνδρομή.'),
  ('>Why this is free</h2>', '>Γιατί είναι δωρεάν</h2>'),
  ('The speech model was already open.', 'Το μοντέλο ομιλίας ήταν ήδη ανοιχτό.'),
  ('OpenAI published Whisper on 21 September 2022. Its own repository says it in one line: ',
@@ -514,11 +509,6 @@ TR = [('Skip to content', 'Στο περιεχόμενο'),
   'Wispr AI, Inc. We have no relationship with them. The key is yours.',
   'Άδεια MIT. Η μηχανή whisper.cpp και τα μοντέλα έχουν τις δικές τους άδειες. Το Wispr Flow είναι σήμα '
   'κατατεθέν της Wispr AI, Inc. Δεν έχουμε καμία σχέση μαζί τους. Το πλήκτρο είναι δικό σας.'),
- ('The Fuck You Flow home screen: the large-v3 engine on the GPU, the right Alt key for start and stop, '
-  'words dictated today and the last five transcripts.',
-  'Η αρχική οθόνη του Fuck You Flow: η μηχανή large-v3 στην κάρτα γραφικών, το δεξί Alt για ξεκίνημα και '
-  'σταμάτημα, οι λέξεις που υπαγορεύτηκαν σήμερα και οι πέντε τελευταίες μεταγραφές σε ελληνικά και '
-  'αγγλικά.'),
  ('The History screen: a list of past dictations with the time, word count and wait, and an edit field for '
   'corrections.',
   'Η οθόνη Ιστορικό: μια λίστα με παλιές υπαγορεύσεις, την ώρα, τον αριθμό λέξεων και την αναμονή και ένα '
@@ -565,13 +555,14 @@ TR = [('Skip to content', 'Στο περιεχόμενο'),
  ('href="/guides/', 'href="/el/guides/'),
  ('href="/wispr-flow-alternative/"', 'href="/el/wispr-flow-alternative/"'),
  ('href="/privacy/"', 'href="/el/privacy/"'),
- # the words on the phone video card, which its script writes into the page
- ('"Tap for sound"', '"Πατήστε για ήχο"'),
- ('"Tap to play"', '"Πατήστε για προβολή"'),
+ # the film in the hero, and the words its script writes on the buttons
+ ('The FU Flow film', 'Το βίντεο του FU Flow'),
+ ('"Watch with sound"', '"Δείτε το με ήχο"'),
+ ('"Sound"', '"Ήχος"'),
  ('"Mute"', '"Σίγαση"'),
- ('"Close video"', '"Κλείσιμο βίντεο"'),
- ('"Watch it larger, with sound"', '"Δείτε το σε μεγάλο μέγεθος, με ήχο"'),
- ('"FU Flow video"', '"Βίντεο FU Flow"')]
+ ('"Play"', '"Συνέχεια"'),
+ ('"Pause"', '"Παύση"'),
+ ('"Full screen"', '"Σε όλη την οθόνη"')]
 
 
 def put_nav(html, lang):
@@ -640,11 +631,18 @@ history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}})();
         '<meta name="theme-color" content="#000000">')
     before, after = src[:head_start], src[head_end:]
 
+    def own(html, lang, name):
+        """What differs by language beyond the words: the film, its subtitles, the way home."""
+        for token, value in (("{{LANG}}", lang), ("{{LANG_NAME}}", name), ("{{ICON_V}}", brand.ICON_V),
+                             ("{{BRAND}}", brand.brand_html("/el/" if lang == "el" else "/"))):
+            html = html.replace(token, value)
+        return html
+
     # ---- English
     en = before + HEAD_EN + "\n" + jsonld("en") + after
     en = rebuild_faq(en, FAQ_EN)
     en = put_nav(en, "en")
-    en = release_tokens(en)
+    en = release_tokens(own(en, "en", "English"))
     write(OUT_EN, en)
 
     # ---- Greek
@@ -669,7 +667,7 @@ history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}})();
             print("   ", m)
         sys.exit(1)
     el = put_nav(el, "el")
-    el = release_tokens(el, "el")
+    el = release_tokens(own(el, "el", "Ελληνικά"), "el")
     write(OUT_EL, el)
 
     check_greek(el)

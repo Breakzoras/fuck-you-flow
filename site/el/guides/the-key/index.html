@@ -5,7 +5,7 @@
 <link rel="canonical" href="https://fuckyouflow.app/el/guides/the-key/"><link rel="alternate" hreflang="en" href="https://fuckyouflow.app/guides/the-key/">
 <link rel="alternate" hreflang="el" href="https://fuckyouflow.app/el/guides/the-key/">
 <link rel="alternate" hreflang="x-default" href="https://fuckyouflow.app/guides/the-key/">
-<link rel="icon" href="/assets/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/icon-180.png">
+<link rel="icon" href="/assets/favicon.ico?v=2" sizes="48x48"><link rel="apple-touch-icon" href="/assets/icon-180.png?v=2">
 <meta name="theme-color" content="#000000"><meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuck You Flow"><meta property="og:url" content="https://fuckyouflow.app/el/guides/the-key/">
 <meta property="og:locale" content="el_GR">
@@ -67,7 +67,9 @@ p{max-width:70ch}
    The Greek nav is the wide one and it was overlapping the logo at 1000px. */
 .top-in>*{min-width:0}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;white-space:nowrap}
-.brand img{width:32px;height:32px}
+.brand img{width:36px;height:36px}
+.wordmark{display:block;height:21px;width:auto}
+.wordmark .flow{fill:var(--acid-text)}
 /* the gap closes up before anything is lost. The Greek labels are the long ones,
    and the whole set needs about 860px, which is why the header gets a wider wrap
    than the page and the links go away below 1360px. */
@@ -80,7 +82,7 @@ color:var(--fg);background:none;border:1px solid var(--line);padding:9px 12px;cu
 .tools a:hover,#theme-toggle:hover{border-color:var(--coral);color:var(--coral-text)}
 
 /* hero */
-.hero{position:relative;padding:56px 0 130px;overflow:hidden;isolation:isolate}
+.hero{position:relative;padding:30px 0 130px;overflow:hidden;isolation:isolate}
 #ascii{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.4}
 #ascii canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gl-fallback{position:absolute;inset:0;z-index:0;display:none;
@@ -95,16 +97,14 @@ radial-gradient(ellipse 40% 36% at 74% 62%,rgba(200,240,150,.55),transparent 70%
 background:linear-gradient(var(--bg) 8%,transparent);z-index:1;pointer-events:none}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;
 background:linear-gradient(transparent,var(--bg));z-index:1;pointer-events:none}
-.hero .wrap{position:relative;z-index:2}
-.hero-copy{position:relative;isolation:isolate;text-align:center;max-width:62ch;margin:0 auto}
+.hero .wrap{position:relative;z-index:2;max-width:1400px}
+.hero-copy{position:relative;z-index:3;text-align:center}
 /* the characters stay a texture, the words stay readable */
-.hero-copy::before{content:"";position:absolute;z-index:-1;inset:-70px -150px -50px;
-background:radial-gradient(ellipse 62% 58% at 50% 48%,var(--bg) 42%,transparent 100%)}
-.badges{display:flex;justify-content:center;gap:10px;margin-bottom:32px;font-size:15px}
-.badges span{border:1px solid var(--line);padding:5px 12px;color:var(--muted);background:var(--bg)}
-.badges span:first-child{border-color:var(--coral);color:var(--coral-text)}
-h1{font-size:56px;line-height:1.08;font-weight:700;max-width:22ch;margin:0 auto 22px}
-.lead{font-size:21px;line-height:1.55;color:var(--muted);margin:0 auto 40px;max-width:62ch}
+.below{position:relative;isolation:isolate;margin:56px auto 0;text-align:center;max-width:62ch}
+.below::before{content:"";position:absolute;z-index:-1;inset:-40px -140px;
+background:radial-gradient(ellipse 60% 60% at 50% 50%,var(--bg) 55%,transparent 100%)}
+h1{font-size:clamp(34px,3.25vw,50px);line-height:1.08;font-weight:700;margin:0 0 20px}
+.lead{font-size:21px;line-height:1.55;color:var(--muted);margin:0 auto 26px;max-width:62ch}
 .cta{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;
 font:inherit;font-weight:700;text-decoration:none;border:1px solid var(--fg);color:var(--fg);
@@ -119,8 +119,6 @@ background:transparent}
 .btn-v{font-size:15px;font-weight:600;opacity:.82;margin-top:3px;letter-spacing:.01em}
 /* the four panes of the Windows mark, in the button's own ink */
 .winmark{margin-right:11px;flex:none}
-/* the reason the thing exists, said out loud */
-.kicker{color:var(--coral-text);font-size:16px;letter-spacing:.02em;margin-bottom:18px}
 .creed{max-width:760px;margin:0 auto;border-left:3px solid var(--coral);padding-left:30px}
 .creed p{font-size:19px;line-height:1.68;color:var(--muted);margin-bottom:20px}
 .creed .creed-lead{font-size:30px;line-height:1.34;color:var(--fg);font-weight:700;
@@ -129,12 +127,10 @@ margin-bottom:26px}
 .creed .creed-out{color:var(--acid-text);font-size:21px;margin-bottom:0;font-weight:700}
 .fine{font-size:15px;color:var(--muted);margin:22px auto 0}
 .likes{display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:17px;color:var(--ink,inherit)}.likes[hidden]{display:none}.likes svg{flex:0 0 auto;color:var(--coral,currentColor)}.likes b{font-weight:800}
-.linux-dl{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:22px}
-.linux-link{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:var(--fg);text-decoration:none;padding:8px 14px;border:1px solid var(--line);background:var(--bg)}
-.linux-link:hover{border-color:#E95420}
-.linux-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.hero .linux-link{gap:10px;padding:0 20px;border-color:var(--line);background:var(--bg)}
+.hero .linux-link:hover{border-color:#E95420}
 .ubuntu-mark{flex:none}
-.linux-new{margin:0;font-size:15px;color:var(--muted)}
+.linux-new{margin:0 auto;font-size:15px;color:var(--muted)}
 .linux-new a{color:inherit}
 .new-tag{display:inline-block;margin-right:8px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--coral);color:var(--coral-fg)}
 .fine a{color:var(--coral-text)}
@@ -146,23 +142,25 @@ padding:0 14px;border-bottom:1px solid #2a2a2a;color:#a3a3a3;font-size:15px}
 .frame-bar i{display:flex;gap:8px;font-style:normal}
 .frame-bar i b{width:10px;height:10px;border:1px solid #a3a3a3;display:block}
 .frame img{width:100%;height:auto;aspect-ratio:1280/820}
-.hero-frame{margin:52px auto 0;max-width:1120px;box-shadow:0 40px 120px var(--glow)}
-.listen{position:absolute;right:-28px;bottom:-28px;width:260px;height:84px;background:#000;
-border:1px solid #2a2a2a;padding:14px 16px;color:#f2f2f2;box-shadow:0 20px 50px rgba(0,0,0,.55);
-font-size:15px;z-index:3}
-.listen .st{display:flex;align-items:center;gap:10px;line-height:22px}
-.listen .dot{width:10px;height:10px;background:var(--coral);box-shadow:0 0 12px var(--coral);flex:none}
-.bars{display:flex;align-items:flex-end;gap:3px;height:24px;margin-top:8px}
-.bars b{display:block;width:5px;height:100%;background:#c8ff5a;transform-origin:bottom;
-transform:scaleY(var(--h));--h:.35}
-.bars b:nth-child(2n){--h:.6}.bars b:nth-child(3n){--h:.85}
-.bars b:nth-child(5n){--h:1}.bars b:nth-child(7n){--h:.5}
-@media (prefers-reduced-motion:no-preference){
-.bars b{animation:wave 1.1s ease-in-out infinite alternate}
-.bars b:nth-child(2n){animation-delay:-.2s}.bars b:nth-child(3n){animation-delay:-.45s}
-.bars b:nth-child(5n){animation-delay:-.7s}.bars b:nth-child(7n){animation-delay:-.9s}
-}
-@keyframes wave{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+/* the film: title, buttons and the whole picture fit the first screen (65 the header,
+   30 above the title, 172 title and buttons, 60 the bar, 26 of air) */
+.film{position:relative;isolation:isolate;margin:28px auto 0;width:min(100%,calc((100vh - 353px)*16/9));min-width:min(100%,560px)}
+.film-screen{position:relative;aspect-ratio:16/9;background:#000;border:1px solid #2a2a2a;overflow:hidden}
+.film video{width:100%;height:100%;display:block;object-fit:cover;background:#000}
+.film-tap{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;cursor:pointer}
+.film-bar{display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 10px;background:#0c0c0c;color:#f2f2f2;border:1px solid #2a2a2a;border-top:0;text-align:left}
+.film-bar button{font:inherit;cursor:pointer;color:#f2f2f2;background:none;border:1px solid #3a3a3a;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:10px;flex:none;padding:0 11px}
+.film-bar button:hover{border-color:#c8ff5a;color:#c8ff5a}
+.film-bar button:focus-visible{outline:3px solid #c8ff5a;outline-offset:2px}
+.film-bar .film-sound{background:#c8ff5a;color:#0c0c0c;border-color:#c8ff5a;font-weight:700;padding:0 18px}
+.film-bar .film-sound:hover{background:#8fd400;color:#0c0c0c}
+.film.loud .film-sound{background:none;color:#f2f2f2;border-color:#3a3a3a}
+.film-cap{flex:1;min-width:0;font-size:17px;line-height:1.3;color:#f2f2f2}
+.film-sound .s{display:none}
+/* its colours, live, on the page around it. A light page takes a soft shadow instead */
+.film-glow{position:absolute;z-index:-1;left:-7%;top:-9%;width:114%;height:116%;filter:blur(64px) saturate(1.5);opacity:.75;pointer-events:none}
+html[data-theme="light"] .film-glow{display:none}
+html[data-theme="light"] .film{box-shadow:0 30px 110px var(--glow)}
 /* The screenshots turn toward the mouse and float when left alone (Lu,
    11 September 2026). The script at the end of the page sets the numbers. */
 @media (prefers-reduced-motion:no-preference){
@@ -364,10 +362,15 @@ background:var(--bg);border:1px solid var(--line);padding:18px 20px;z-index:60}
 }
 
 @media (max-width:900px){
-.top-in{grid-template-columns:auto auto;gap:14px;padding:10px 0}
+.top-in{grid-template-columns:auto auto;gap:14px;padding:10px 24px}
 .nav{display:none}
-.hero{padding:40px 0 96px}
-h1{font-size:38px}.lead{font-size:19px}
+.hero{padding:26px 0 96px}
+.hero .cta{margin-bottom:22px}.hero .btn-coral,.hero .linux-link{display:none}
+.film{width:calc(100% + 48px);margin:0 -24px}
+.film-cap{font-size:16px}.film-bar{gap:8px;padding:7px 8px}.film-bar .film-sound{padding:0 13px}
+.film-sound .l{display:none}.film-sound .s{display:inline}
+.below::before{inset:-20px -24px}
+h1{font-size:34px}.lead{font-size:19px}
 h2{font-size:29px}.row h2{font-size:26px}
 section{padding:64px 0}
 .row,.key,.two,.close{grid-template-columns:1fr;gap:32px}
@@ -377,52 +380,9 @@ table.bill td:first-child{width:auto}
 .th-ico{width:56px;height:56px;border-radius:12px;margin-right:4px}
 .row.flip .txt{order:0}
 .rows{gap:64px;margin-top:64px}
-.listen{right:0;bottom:-20px;transform:scale(.92);transform-origin:bottom right}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-/* The reel: on a phone the 26 second video plays muted in a small card at the right
-   edge, halfway down the screen, and a tap opens it large with sound (Lu, 27 September
-   2026). The script at the end of the page builds it on phones alone, so a computer
-   never fetches the video. The card is fixed and moves with transform only, so the
-   page never shifts under it, and it sits beneath the header, so the menu opens over
-   it. Inside the card the picture is always dark, so its controls keep their own dark
-   and green in both themes. The sound button sits on the lower edge of the picture,
-   which keeps the card short enough to fit between the headline and the download
-   button. */
-.reel{position:fixed;top:0;right:12px;z-index:40;display:flex;flex-direction:column;
-align-items:flex-end;gap:6px;pointer-events:none;
-transform:translateY(var(--reel-y,0px));opacity:0;visibility:hidden}
-.reel.reel-on{opacity:1;visibility:visible}
-.reel.reel-on>*{pointer-events:auto}
-.reel-box{position:relative;width:min(33vw,140px);aspect-ratio:9/16;background:#000;
-border:1px solid var(--line);border-radius:14px;overflow:hidden;
-box-shadow:0 14px 36px rgba(0,0,0,.55),0 20px 56px var(--glow)}
-html[data-theme="light"] .reel-box{box-shadow:0 14px 36px rgba(0,0,0,.28),0 20px 56px var(--glow)}
-.reel video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
-.reel button{font:inherit;cursor:pointer;border:0;padding:0}
-.reel button:focus-visible{outline:3px solid #c8ff5a;outline-offset:-3px}
-.reel .reel-open,.reel .reel-x,.reel .reel-sound{position:absolute}
-.reel .reel-open{inset:0;width:100%;height:100%;background:none;border-radius:inherit}
-.reel .reel-sound{left:5px;right:5px;bottom:5px;min-height:44px;display:flex;align-items:center;
-justify-content:center;gap:6px;padding:5px 8px;font-size:14px;font-weight:700;line-height:1.15;
-text-align:center;color:#0c0c0c;background:#c8ff5a;border-radius:10px}
-.reel .reel-sound:focus-visible{outline-color:#0c0c0c;outline-offset:-5px}
-.reel-sound svg{flex:none}
-.reel-sound span{text-wrap:balance}
-.reel .reel-x{top:0;right:0;width:44px;height:44px;display:flex;align-items:center;
-justify-content:center;background:none;color:#f2f2f2}
-.reel-x i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;
-border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.3)}
-.reel-dim{position:fixed;inset:0;z-index:89;background:rgba(0,0,0,.84)}
-.reel.reel-big{z-index:90;top:50%;left:50%;right:auto;transform:translate(-50%,-50%)}
-.reel-big .reel-box{border-radius:12px;width:min(92vw,calc(86vh*9/16));width:min(92vw,calc(86svh*9/16))}
-.reel-big .reel-open,.reel-big .reel-sound{display:none}
-@media (prefers-reduced-motion:no-preference){
-.reel{translate:0 14px;transition:opacity .35s ease,translate .35s ease,visibility .35s}
-.reel.reel-on{translate:0 0}
-}
-@media print{.reel,.reel-dim{display:none}}
 
 /* the changelog list */
 .rel{border-top:1px solid var(--line);padding:34px 0}
@@ -461,7 +421,7 @@ border-radius:50%;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.
 .content .guide-list li{padding:18px 0;border-top:1px solid var(--line)}
 </style><script>(function(){function go(){var b=document.getElementById('nav-btn'),n=document.getElementById('site-nav');if(!b||!n)return;b.addEventListener('click',function(){var o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));n.classList.toggle('open',!o);});n.addEventListener('click',function(e){if(e.target.tagName==='A'){b.setAttribute('aria-expanded','false');n.classList.remove('open');}});}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',go);}else{go();}})();</script>
 </head><body><a class="skip" href="#main">Στο περιεχόμενο</a>
-<header class="top"><div class="wrap top-in"><a class="brand" href="/el/"><img src="/assets/icon-64.png" alt="" width="32" height="32">Fuck You Flow</a>
+<header class="top"><div class="wrap top-in"><a class="brand" href="/el/"><img src="/assets/icon-64.png?v=2" alt="" width="36" height="36"><svg class="wordmark" viewBox="0 -40 8453 1387" role="img" aria-label="FU Flow"><path fill="currentColor" d="M434 208V570H928V772H434V1307H184V0H956V208ZM2391 826Q2391 951 2357 1046Q2324 1140 2261 1203Q2199 1266 2109 1298Q2019 1330 1907 1330Q1781 1330 1691 1298Q1601 1266 1545 1206Q1489 1146 1464 1060Q1439 974 1439 867V0H1685V852Q1685 918 1696 969Q1708 1020 1736 1056Q1765 1091 1808 1109Q1851 1127 1916 1127Q1977 1127 2019 1112Q2061 1096 2089 1062Q2117 1027 2131 973Q2145 919 2145 842V0H2391Z"/><path class="flow" d="M3705 208V570H4199V772H3705V1307H3455V0H4227V208ZM4820 1307V0H5070V1096H5622V1307ZM7063 648Q7063 826 7022 955Q6980 1084 6908 1167Q6835 1250 6738 1290Q6640 1330 6529 1330Q6271 1330 6141 1158Q6011 987 6011 660Q6011 482 6053 353Q6094 224 6167 141Q6239 58 6337 18Q6434 -22 6545 -22Q6803 -22 6933 149Q7063 320 7063 648ZM6803 660Q6803 428 6741 314Q6679 200 6537 200Q6466 200 6416 230Q6366 259 6334 316Q6301 373 6286 456Q6271 540 6271 648Q6271 880 6334 994Q6396 1108 6537 1108Q6608 1108 6659 1078Q6709 1049 6741 992Q6773 935 6788 852Q6803 768 6803 660ZM8346 1307H8057L7928 904L7881 740L7836 908L7709 1307H7432L7359 0H7576L7607 838L7615 1067L7674 863L7818 398H7973L8125 891L8174 1065L8178 861L8211 0H8420Z"/></svg></a>
 <button class="nav-btn" id="nav-btn" type="button" aria-expanded="false" aria-controls="site-nav">Μενού</button><nav class="nav" id="site-nav" aria-label="Περιήγηση"><a href="/el/#features">Τι κάνει</a><a href="/el/#why">Γιατί δωρεάν</a><a href="/el/#speed">Ταχύτητα</a><a href="/el/guides/">Οδηγοί</a><a href="/el/wispr-flow-alternative/">vs Wispr Flow</a><a href="/el/changelog/">Αλλαγές</a><a href="/el/#faq">Ερωτήσεις</a></nav>
 <div class="tools"><a href="/guides/the-key/" lang="en">EN</a><button id="theme-toggle" type="button">Φωτεινό</button></div></div></header>
 <main id="main" class="content"><p class="crumbs"><a href="/el/">Αρχική</a> / <a href="/el/guides/">Οδηγοί</a> / Πλήκτρο υπαγόρευσης: έναρξη, τέλος και ακύρωση</p><h1>Πλήκτρο υπαγόρευσης: έναρξη, τέλος και ακύρωση</h1><p class="lead">Ένα πλήκτρο ξεκινάει την υπαγόρευση, το ίδιο πλήκτρο την τελειώνει και το Escape την πετάει.</p>

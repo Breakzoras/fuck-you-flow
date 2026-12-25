@@ -15,6 +15,8 @@ const suggestions = clone(D.suggestions);
 type Args = Record<string, unknown> | undefined;
 
 const handlers: Record<string, (a: Args) => unknown> = {
+  // 0.9.17 and later: nothing was cut off, so Home shows no rescue card
+  interrupted_recordings: () => [],
   // settings and pipeline
   get_settings: () => clone(settings),
   save_settings: (a) => { settings = clone((a?.settings as typeof settings) ?? settings); return clone(settings); },

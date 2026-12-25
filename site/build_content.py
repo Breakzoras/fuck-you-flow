@@ -5,6 +5,7 @@ import json
 import re
 
 from build_changelog import head_bits
+import brand
 import site_nav
 from guides_source import GUIDES
 from site_data import BASE, REPO, VERSION, SIZE, SIZE_EL, DL, CONTENT_DATE, OG_IMAGE
@@ -112,7 +113,7 @@ def page(path, lang, title, desc, lead, body, paired=True, article=False, faq=No
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} | FU Flow</title><meta name="description" content="{escape(desc, quote=True)}">
 <link rel="canonical" href="{url}">{alternatives}
-<link rel="icon" href="/assets/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/icon-180.png">
+{brand.FAVICON}{brand.APPLE_ICON}
 <meta name="theme-color" content="#000000"><meta property="og:type" content="{'article' if article else 'website'}">
 <meta property="og:site_name" content="Fuck You Flow"><meta property="og:url" content="{url}">
 <meta property="og:locale" content="{'el_GR' if lang == 'el' else 'en_US'}">
@@ -121,7 +122,7 @@ def page(path, lang, title, desc, lead, body, paired=True, article=False, faq=No
 <meta property="og:image:alt" content="FU Flow"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{json.dumps(schema, ensure_ascii=False).replace('</', '<\\/')}</script>{script}{css}
 </head><body><a class="skip" href="#main">{words[4]}</a>
-<header class="top"><div class="wrap top-in"><a class="brand" href="{home}"><img src="/assets/icon-64.png" alt="" width="32" height="32">Fuck You Flow</a>
+<header class="top"><div class="wrap top-in">{brand.brand_html(home)}
 {site_nav.nav_html(lang, url.replace(BASE, '') or '/')}
 <div class="tools"><a href="{other_path}" lang="{other_lang}">{other_lang.upper()}</a><button id="theme-toggle" type="button">{'Φωτεινό' if lang == 'el' else 'Light'}</button></div></div></header>
 <main id="main" class="content"><p class="crumbs">{breadcrumbs}</p><h1>{escape(title)}</h1><p class="lead">{escape(lead)}</p>

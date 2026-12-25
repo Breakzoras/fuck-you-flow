@@ -19,6 +19,7 @@ import re
 import sys
 
 import changelog_source
+import brand
 import site_nav
 from site_data import DL, OG_IMAGE
 
@@ -153,9 +154,7 @@ def page(lang, script, css):
 <link rel="alternate" hreflang="en" href="%(base)s/changelog/">
 <link rel="alternate" hreflang="el" href="%(base)s/el/changelog/">
 <link rel="alternate" hreflang="x-default" href="%(base)s/changelog/">
-<link rel="icon" href="/assets/favicon.ico" sizes="48x48">
-<link rel="icon" href="/assets/icon-64.png" type="image/png" sizes="64x64">
-<link rel="apple-touch-icon" href="/assets/icon-180.png">
+%(icons)s
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fuck You Flow">
@@ -174,7 +173,7 @@ def page(lang, script, css):
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="%(home)s"><img src="/assets/icon-64.png" alt="" width="32" height="32">Fuck You Flow</a>
+    %(brand)s
     %(menu)s
     <div class="tools">
       <a href="%(other_href)s" hreflang="%(other_lang)s" lang="%(other_lang)s">%(other)s</a>
@@ -217,6 +216,8 @@ def page(lang, script, css):
         "css": css,
         "skip": esc(w["skip"]),
         "home": home,
+        "icons": "\n".join((brand.FAVICON, brand.ICON_64, brand.APPLE_ICON)),
+        "brand": brand.brand_html(home),
         "home_word": esc(w["home"]),
         "menu": site_nav.nav_html(lang, ("/el" if lang == "el" else "") + "/changelog/"),
         "dl": dl,
