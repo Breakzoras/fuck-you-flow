@@ -30,7 +30,7 @@ export const TODAY = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart
 export const settings: Settings = {
   general: {
     ui_language: LANG, theme: "dark", skin: "carbon", autostart: true, first_run_done: true, language_confirmed: true,
-    play_sounds: true, machine_profiled: true, debug_mode: false, rated_on_github: true, liked_app: true,
+    play_sounds: true, machine_profiled: true, debug_mode: false, rated_on_github: true, liked_app: true, whats_new_seen: "disk-clean",
   },
   hotkeys: { push_to_talk: "Ctrl+Win", hands_free: "RAlt", paste_last: "Shift+LAlt+Z", tap_toggles_hands_free: true, tap_ms: 280 },
   audio: { device_name: null, keep_stream_warm: true, preroll_ms: 350, min_speech_ms: 200, max_recording_seconds: 600 },

@@ -14,7 +14,7 @@ import { useCleanAction } from "./StorageClean";
  *  clean from here; the button asks first, like the one in the rail.
  *
  *  The clip is a 10 second mockup made with HyperFrames
- *  (videos/fyf-storage-whatsnew, Greek copy in fyf-storage-whatsnew-el),
+ *  (videos/fyf-storage-whatsnew-0927, Greek copy in fyf-storage-whatsnew-0927-el),
  *  muted and looping; with reduced motion asked for, a still of its last
  *  card shows instead. Same window, same style as the 0.9.19 one
  *  (appmic, dictating through Claude and Codex). */
