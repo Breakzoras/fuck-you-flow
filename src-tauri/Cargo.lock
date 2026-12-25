@@ -1462,7 +1462,7 @@ dependencies = [
 
 [[package]]
 name = "fuckyouflow"
-version = "0.9.26"
+version = "0.9.27"
 dependencies = [
  "anyhow",
  "arboard",

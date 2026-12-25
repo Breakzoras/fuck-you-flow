@@ -27,6 +27,22 @@ KINDS = {
 
 RELEASES = [
     {
+        "version": "0.9.27",
+        "date": "2026-12-25",
+        "summary": (
+            "A new logo: the name is now written FU FLOW and the raised finger is green.",
+            "Νέο λογότυπο: το όνομα γράφεται πια FU FLOW και το σηκωμένο δάχτυλο είναι πράσινο.",
+        ),
+        "lines": [
+            ("improved",
+             "The app has a new logo and new lettering. You see it in the app window, the installer, "
+             "the taskbar and every icon size. Everything else works as it did in 0.9.26.",
+             "Η εφαρμογή έχει νέο λογότυπο και νέα γράμματα στο όνομα. Το βλέπεις στο παράθυρο της εφαρμογής, "
+             "στον εγκαταστάτη, στη γραμμή εργασιών και σε κάθε μέγεθος εικονιδίου. Όλα τα υπόλοιπα δουλεύουν όπως "
+             "στην 0.9.26."),
+        ],
+    },
+    {
         "version": "0.9.26",
         "date": "2026-12-24",
         "summary": (
