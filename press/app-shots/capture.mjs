@@ -120,7 +120,7 @@ async function main() {
     "--force-color-profile=srgb", "--font-render-hinting=none", `--window-size=${W},${H}`, "about:blank",
   ], { stdio: "ignore" });
   kids.push(chrome);
-  if (!(await waitUp(`http://127.0.0.1:${CDP_PORT}/json/version`, 20000))) throw new Error("Chrome debug port did not open");
+  if (!(await waitUp(`http://127.0.0.1:${CDP_PORT}/json/version`, 70000))) throw new Error("Chrome debug port did not open");
   const page = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === "page");
   const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
 

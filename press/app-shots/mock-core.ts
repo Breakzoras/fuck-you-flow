@@ -17,6 +17,10 @@ type Args = Record<string, unknown> | undefined;
 const handlers: Record<string, (a: Args) => unknown> = {
   // 0.9.17 and later: nothing was cut off, so Home shows no rescue card
   interrupted_recordings: () => [],
+  // the engine is up, so no lighter model on offer; no level line, as in the earlier set
+  light_model_offer: () => null,
+  get_level: () => null,
+  storage_report: () => ({ cleanable_bytes: 0, items: [], reserve_model: null, recordings_bytes: 0, recordings_files: 0, total_bytes: 0, models_busy: false }),
   // settings and pipeline
   get_settings: () => clone(settings),
   save_settings: (a) => { settings = clone((a?.settings as typeof settings) ?? settings); return clone(settings); },
